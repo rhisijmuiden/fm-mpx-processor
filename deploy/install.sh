@@ -19,7 +19,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 export DEBIAN_FRONTEND=noninteractive
 
 need_pkgs=""
-for p in ffmpeg alsa-utils libasound2-dev pkg-config build-essential cargo rustc ca-certificates; do
+for p in ffmpeg alsa-utils libasound2-dev pkg-config build-essential cargo rustc ca-certificates nodejs npm; do
   dpkg -s "$p" >/dev/null 2>&1 || need_pkgs="$need_pkgs $p"
 done
 if [ -n "$need_pkgs" ]; then
@@ -40,11 +40,22 @@ PILOT_GIT_SHA=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknow
 install -m 0755 target/release/pilot /usr/local/bin/pilot.new
 mv /usr/local/bin/pilot.new /usr/local/bin/pilot
 
+echo "building PILOT web interface..."
+cd "$ROOT/ui"
+npm ci --no-audit --no-fund --loglevel=error
+npm run build
+install -d /usr/share/pilot
+rm -rf /usr/share/pilot/ui.new
+cp -r dist /usr/share/pilot/ui.new
+rm -rf /usr/share/pilot/ui
+mv /usr/share/pilot/ui.new /usr/share/pilot/ui
+
 id pilot >/dev/null 2>&1 || useradd --system --home /var/lib/pilot --shell /usr/sbin/nologin --groups audio pilot
 install -d -o pilot -g pilot -m 0750 /var/lib/pilot
 install -d -m 0755 /etc/pilot
 [ -f /etc/pilot/pilot.env ] || cat > /etc/pilot/pilot.env <<ENV
-# PILOT environment. PILOT_API_TOKEN protects all write calls when set.
+# PILOT environment. The web interface uses a login; PILOT_API_TOKEN (optional)
+# lets scripts call the API with "Authorization: Bearer <token>".
 PILOT_CHANNEL=$CHANNEL
 #PILOT_API_TOKEN=
 ENV

@@ -1,17 +1,31 @@
-# PILOT engine API (v0.2)
+# PILOT engine API (v0.3)
 
 Base URL: `http://<host>:8080`. All bodies are JSON. User-facing strings (stage names,
 errors, notices) follow `Accept-Language` or `?lang=en|nl`; English is the default.
 
-When `PILOT_API_TOKEN` is set in `/etc/pilot/pilot.env`, every non-GET call needs
-`Authorization: Bearer <token>`.
+## Login
+
+Since v0.3 every `/api/*` call needs a login, except `/api/health`, `/api/info`, `/api/i18n/*`
+and the `/api/auth/*` calls below. The web interface logs in with a session cookie
+(`pilot_session`, HttpOnly, SameSite=Strict, 30 days). Scripts can instead send
+`Authorization: Bearer <token>` when `PILOT_API_TOKEN` is set in `/etc/pilot/pilot.env`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/auth/state` | `{setup_required, authenticated, user}` |
+| POST | `/api/auth/setup` | `{username, password}` create the first administrator (only while none exists) |
+| POST | `/api/auth/login` | `{username, password}` start a session |
+| POST | `/api/auth/logout` | end the session |
+| POST | `/api/auth/password` | `{current, new}` change the password (logs out other sessions) |
+
+Passwords are stored as argon2id hashes, minimum 8 characters.
 
 ## Overview
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | Liveness check |
-| GET | `/api/info` | Name, version, git commit, channel (`production`/`test`), languages |
+| GET | `/api/info` | Name, version, git commit, channel (`production`/`test`), languages, host, uptime |
 | GET | `/api/status` | Engine (clock, buffering, uptime), input, outputs |
 | GET | `/api/config` | Full active configuration |
 | PUT | `/api/config` | Replace the configuration |
@@ -22,6 +36,7 @@ When `PILOT_API_TOKEN` is set in `/etc/pilot/pilot.env`, every non-GET call need
 | WS | `/api/ws` | Meter stream (~20/s); every second also engine and input status |
 | POST | `/api/meters/reset-loudness` | Restart the integrated LUFS measurement |
 | GET | `/api/spectrum?bins=512` | MPX spectrum 0–96 kHz in dB (0 dB = 100 % modulation sine) |
+| GET | `/api/devices` | ALSA playback devices for the output settings |
 | POST | `/api/rds/radiotext` | `{"text":"..."}` set RadioText now (overrides until the next title) |
 | GET | `/api/presets` | Processing presets |
 | POST | `/api/presets` | `{"name","description","processing"?}` save (current processing if omitted) |
