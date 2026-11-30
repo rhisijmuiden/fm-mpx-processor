@@ -33,5 +33,11 @@
   "page.deviation": "Piekdeviatie",
   "page.mpx_power": "MPX-power",
   "page.input": "Invoer",
-  "page.loudness": "Uitgangsluidheid"
+  "page.loudness": "Uitgangsluidheid",
+  "error.login_required": "Log eerst in.",
+  "error.setup_done": "Er bestaat al een beheerder.",
+  "error.username": "De gebruikersnaam moet 1-64 tekens zijn.",
+  "error.password_short": "Het wachtwoord moet minimaal 8 tekens hebben.",
+  "error.bad_login": "Onjuiste gebruikersnaam of wachtwoord.",
+  "error.bad_password": "Het huidige wachtwoord klopt niet."
 }

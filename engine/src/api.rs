@@ -4,11 +4,12 @@
 use crate::config::{merge_patch, Config};
 use crate::db::Db;
 use crate::engine::{EngineHandle, SPECTRUM_SAMPLES};
+use crate::auth;
 use crate::i18n;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, Method, StatusCode};
-use axum::middleware::{self, Next};
+use axum::http::{HeaderMap, StatusCode};
+use axum::middleware;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -17,6 +18,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::Duration;
+use tower_http::services::{ServeDir, ServeFile};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -49,10 +51,14 @@ pub struct LangQuery {
 }
 
 pub fn router(state: AppState) -> Router {
-    Router::new()
-        .route("/", get(index))
+    let api = Router::new()
         .route("/api/health", get(|| async { Json(json!({ "ok": true })) }))
         .route("/api/info", get(info))
+        .route("/api/auth/state", get(auth::state))
+        .route("/api/auth/setup", post(auth::setup))
+        .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/logout", post(auth::logout))
+        .route("/api/auth/password", post(auth::change_password))
         .route("/api/status", get(status))
         .route("/api/config", get(get_config).put(put_config).patch(patch_config))
         .route("/api/config/defaults", get(|| async { Json(Config::default()) }))
@@ -61,33 +67,56 @@ pub fn router(state: AppState) -> Router {
         .route("/api/meters/reset-loudness", post(reset_loudness))
         .route("/api/ws", get(ws))
         .route("/api/spectrum", get(spectrum))
+        .route("/api/devices", get(devices))
         .route("/api/rds/radiotext", post(set_radiotext))
         .route("/api/presets", get(list_presets).post(save_preset))
         .route("/api/presets/:name", get(get_preset).delete(delete_preset))
         .route("/api/presets/:name/apply", post(apply_preset))
         .route("/api/i18n/:lang", get(i18n_table))
-        .route("/api/log", get(log))
-        .layer(middleware::from_fn_with_state(state.clone(), auth))
-        .with_state(state)
+        .route("/api/log", get(log));
+
+    // The React web interface (built into PILOT_UI_DIR); every unknown path serves
+    // index.html so client-side routes work. Without a build the minimal page stays.
+    let ui_dir = std::env::var("PILOT_UI_DIR").unwrap_or_else(|_| "/usr/share/pilot/ui".into());
+    let index_html = std::path::Path::new(&ui_dir).join("index.html");
+    let app = if index_html.exists() {
+        let serve = ServeDir::new(&ui_dir).fallback(ServeFile::new(index_html));
+        api.route("/api/*rest", get(api_not_found)).fallback_service(serve)
+    } else {
+        api.route("/", get(index))
+    };
+    app.layer(middleware::from_fn_with_state(state.clone(), auth::middleware)).with_state(state)
 }
 
-/// Writes need the API token when one is configured (PILOT_API_TOKEN).
-async fn auth(State(st): State<AppState>, req: axum::extract::Request, next: Next) -> Response {
-    if let Some(token) = &st.token {
-        if req.method() != Method::GET {
-            let ok = req
-                .headers()
-                .get("authorization")
-                .and_then(|v| v.to_str().ok())
-                .map(|v| v.strip_prefix("Bearer ").unwrap_or("") == token)
-                .unwrap_or(false);
-            if !ok {
-                let l = lang(req.headers(), None);
-                return ApiError(StatusCode::UNAUTHORIZED, i18n::t(l, "error.unauthorized")).into_response();
+async fn api_not_found(h: HeaderMap) -> ApiError {
+    ApiError(StatusCode::NOT_FOUND, i18n::t(lang(&h, None), "error.not_found"))
+}
+
+/// ALSA playback devices (from /proc/asound/pcm) for the output settings.
+async fn devices() -> Json<Value> {
+    let pcm = std::fs::read_to_string("/proc/asound/pcm").unwrap_or_default();
+    Json(json!({ "playback": parse_pcm(&pcm) }))
+}
+
+pub fn parse_pcm(pcm: &str) -> Vec<Value> {
+    let mut out = vec![json!({ "id": "default", "name": "default" })];
+    for line in pcm.lines() {
+        let Some((id, rest)) = line.split_once(": ") else { continue };
+        let parts: Vec<&str> = rest.split(" : ").collect();
+        if !parts.iter().any(|p| p.trim().starts_with("playback")) {
+            continue;
+        }
+        let Some((card, dev)) = id.split_once('-') else { continue };
+        let (Ok(card), Ok(dev)) = (card.trim().parse::<u32>(), dev.trim().parse::<u32>()) else { continue };
+        let name = parts.first().map(|s| s.trim()).unwrap_or("");
+        out.push(json!({ "id": format!("hw:{card},{dev}"), "name": format!("{name} (hw:{card},{dev})") }));
+        if name.starts_with("Loopback") {
+            for sub in 0..2 {
+                out.push(json!({ "id": format!("hw:Loopback,{dev},{sub}"), "name": format!("Loopback {dev},{sub} (hw:Loopback,{dev},{sub})") }));
             }
         }
     }
-    next.run(req).await
+    out
 }
 
 async fn info(State(st): State<AppState>) -> Json<Value> {
@@ -98,6 +127,8 @@ async fn info(State(st): State<AppState>) -> Json<Value> {
         "git": option_env!("PILOT_GIT_SHA").unwrap_or("dev"),
         "channel": st.channel,
         "languages": i18n::languages(),
+        "host": std::fs::read_to_string("/etc/hostname").map(|s| s.trim().to_string()).unwrap_or_default(),
+        "uptime_s": st.engine.status.lock().uptime_s,
     }))
 }
 
@@ -377,4 +408,20 @@ if(d.status){{const i=d.status.input;document.getElementById('inp').textContent=
         inp = t("page.input"),
         buffering = t("status.buffering"),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pcm_list_parses() {
+        let pcm = "00-00: Loopback PCM : Loopback PCM : playback 8 : capture 8\n01-00: USB Audio : USB Audio : playback 1 : capture 1\n02-00: Mic : Mic : capture 1\n";
+        let d = parse_pcm(pcm);
+        let ids: Vec<&str> = d.iter().map(|v| v["id"].as_str().unwrap()).collect();
+        assert!(ids.contains(&"hw:0,0"));
+        assert!(ids.contains(&"hw:Loopback,0,0"));
+        assert!(ids.contains(&"hw:1,0"));
+        assert!(!ids.contains(&"hw:2,0"));
+    }
 }

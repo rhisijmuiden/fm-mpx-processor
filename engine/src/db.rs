@@ -52,6 +52,12 @@ impl Db {
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
                 action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+             CREATE TABLE IF NOT EXISTS users (
+                username TEXT PRIMARY KEY, password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+             CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY, username TEXT NOT NULL,
+                expires_at INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
              INSERT INTO schema_version SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema_version);",
         )?;
@@ -124,6 +130,65 @@ impl Db {
         let mut st = c.prepare("SELECT id, at, action, detail FROM audit_log ORDER BY id DESC LIMIT ?1")?;
         let rows = st.query_map(params![limit], |r| Ok(LogEntry { id: r.get(0)?, at: r.get(1)?, action: r.get(2)?, detail: r.get(3)? }))?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    // ------------------------------------------------------------ users & sessions
+
+    pub fn user_count(&self) -> anyhow::Result<i64> {
+        Ok(self.conn.lock().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?)
+    }
+
+    pub fn password_hash(&self, username: &str) -> anyhow::Result<Option<String>> {
+        Ok(self
+            .conn
+            .lock()
+            .query_row("SELECT password_hash FROM users WHERE username=?1", params![username], |r| r.get(0))
+            .optional()?)
+    }
+
+    pub fn set_user(&self, username: &str, hash: &str) -> anyhow::Result<()> {
+        self.conn.lock().execute(
+            "INSERT INTO users(username, password_hash) VALUES(?1,?2)
+             ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash",
+            params![username, hash],
+        )?;
+        Ok(())
+    }
+
+    pub fn create_session(&self, token_hash: &str, username: &str, expires_at: i64) -> anyhow::Result<()> {
+        let c = self.conn.lock();
+        c.execute("DELETE FROM sessions WHERE expires_at < strftime('%s','now')", [])?;
+        c.execute(
+            "INSERT INTO sessions(token_hash, username, expires_at) VALUES(?1,?2,?3)",
+            params![token_hash, username, expires_at],
+        )?;
+        Ok(())
+    }
+
+    /// The user of a valid (unexpired) session.
+    pub fn session_user(&self, token_hash: &str) -> anyhow::Result<Option<String>> {
+        Ok(self
+            .conn
+            .lock()
+            .query_row(
+                "SELECT username FROM sessions WHERE token_hash=?1 AND expires_at >= strftime('%s','now')",
+                params![token_hash],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    pub fn delete_session(&self, token_hash: &str) -> anyhow::Result<()> {
+        self.conn.lock().execute("DELETE FROM sessions WHERE token_hash=?1", params![token_hash])?;
+        Ok(())
+    }
+
+    /// Log out everywhere except the given session (after a password change).
+    pub fn delete_other_sessions(&self, username: &str, keep_hash: &str) -> anyhow::Result<()> {
+        self.conn
+            .lock()
+            .execute("DELETE FROM sessions WHERE username=?1 AND token_hash<>?2", params![username, keep_hash])?;
+        Ok(())
     }
 
     /// Install the factory presets once.

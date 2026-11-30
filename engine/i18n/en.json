@@ -33,5 +33,11 @@
   "page.deviation": "Peak deviation",
   "page.mpx_power": "MPX power",
   "page.input": "Input",
-  "page.loudness": "Output loudness"
+  "page.loudness": "Output loudness",
+  "error.login_required": "Please log in.",
+  "error.setup_done": "An administrator already exists.",
+  "error.username": "The username must be 1-64 characters.",
+  "error.password_short": "The password must be at least 8 characters.",
+  "error.bad_login": "Wrong username or password.",
+  "error.bad_password": "The current password is wrong."
 }

@@ -1,0 +1,97 @@
+{
+  "common": { "on": "aan", "off": "uit", "yes": "ja", "no": "nee", "close": "Sluiten", "delete": "Verwijderen", "confirm_delete": "Klik nogmaals om te verwijderen", "loading": "Laden…", "bypassed": "overbrugd" },
+  "nav": { "menu": "Hoofdmenu", "on_air": "Uitzending", "system": "Systeem", "dashboard": "Dashboard", "input": "Invoer", "processing": "Processing", "stereo": "Stereo & MPX", "rds": "RDS / RDS2", "outputs": "Uitgangen", "activity": "Activiteitenlog", "account": "Account" },
+  "chips": { "input": "Invoer", "offline": "offline", "running": "actief", "waiting": "wacht", "channel": "Kanaal", "no_connection": "geen live verbinding" },
+  "channel": { "production": "productie", "test": "test" },
+  "onair": { "no_output": "geen uitgang aan", "standby": "STAND-BY", "off": "NIET IN DE LUCHT" },
+  "output": { "name": { "micrompx": "MicroMPX", "soundcard": "Geluidskaart", "sdr": "SDR", "stream": "Stream" } },
+  "apply": { "region": "Niet-opgeslagen wijzigingen", "unsaved": "Je hebt niet-opgeslagen wijzigingen", "sending": "Versturen…", "live_on": "Live-modus: wijzigingen gaan direct de lucht in", "live": "Live", "revert": "Terugzetten", "apply": "Toepassen", "saving": "Opslaan…" },
+  "toast": { "adjusted": "Sommige waarden zijn aangepast aan het toegestane bereik.", "save_failed": "Opslaan mislukt: {{error}}" },
+  "login": {
+    "intro": "Log in op de regiekamer.", "setup_intro": "Welkom. Maak het beheerdersaccount aan om PILOT te beveiligen.",
+    "username": "Gebruikersnaam", "password": "Wachtwoord", "repeat": "Herhaal wachtwoord", "min_length": "Minimaal 8 tekens.",
+    "mismatch": "De wachtwoorden zijn niet gelijk.", "submit": "Inloggen", "create": "Account aanmaken"
+  },
+  "info": {
+    "button": "Info & updates", "tagline": "FM MPX / RDS-audioprocessor", "version": "Versie", "build": "Build", "channel": "Releasekanaal",
+    "host": "Host", "uptime": "Engine actief sinds", "clock": "Klokbron", "clock_hw": "audioapparaat (hardware)", "clock_sys": "systeemtimer",
+    "realtime": "Realtime-prioriteit", "updates": "Updates", "updates_soon": "Controleren op updates, installeren en wisselen tussen productie en test komen in de volgende versie.", "check": "Controleren op updates"
+  },
+  "chain": {
+    "no_signal": "geen signaal", "outputs_running": "{{n}} actief",
+    "k": { "input": "Bron", "agc": "Niveau", "multiband": "Dynamiek", "emphasis": "Filter", "limiter": "Dynamiek", "clipper": "Pieken", "stereo": "MPX", "bs412": "MPX", "safety": "MPX", "rds": "Data", "outputs": "Uit" },
+    "n": { "input": "Invoer", "agc": "AGC", "multiband": "5-bands", "emphasis": "Pre-emfase", "limiter": "Limiter", "clipper": "Clipper", "stereo": "Stereo", "bs412": "BS.412", "safety": "Beveiliging", "rds": "RDS", "outputs": "Uitgangen" }
+  },
+  "dash": {
+    "chain": "Signaalketen", "chain_sub": "Klik op een stap om de instellingen te openen", "deviation": "Piekdeviatie", "mpx_power": "MPX-power", "loudness": "Luidheid",
+    "within": "binnen limiet", "at_limit": "op de limiet", "limit": "limiet", "reset": "Reset", "lufs_reset": "Geïntegreerde luidheid opnieuw gestart.",
+    "momentary": "Momentaan", "short_term": "Kort", "integrated": "Geïntegreerd", "input_lufs": "Invoer", "safety": "Beveiliging",
+    "check": "controleren", "bs412_gain": "BS.412-versterking", "composite": "Composietlimiter", "hard_clips": "Harde clips", "hard_clips_sub": "hoort 0 te blijven",
+    "spectrum": "MPX-spectrum", "pilot": "Pilot", "agc": "AGC-versterking", "gated": "bevroren (stil)", "active": "actief", "buffer": "Invoerbuffer",
+    "levels": "Niveaus", "in": "IN", "out": "UIT", "history": "Luidheidsverloop", "last_60": "laatste 60 s", "now_on_air": "Nu in de lucht", "stream": "stream"
+  },
+  "input": {
+    "sources": "Bronnen", "connected": "verbonden", "disconnected": "niet verbonden",
+    "url": "Hoofdstream (Icecast / Shoutcast)", "url_help": "MP3-, AAC- en HE-AAC-streams via http of https.",
+    "backup_url": "Back-upstream", "backup_help": "Wordt gebruikt als de hoofdstream stil of onbereikbaar is.",
+    "fallback_file": "Terugvalbestand", "fallback_help": "Speelt in een lus als beide streams wegvallen.",
+    "decoder": "Decoder", "decoder_help": "Auto gebruikt ffmpeg (alle formaten, ook HE-AAC).", "dec_auto": "Auto", "dec_native": "Ingebouwd",
+    "timing": "Buffer & omschakelen", "buffer": "Buffer", "failover": "Omschakelen na", "gain": "Invoertrim",
+    "timing_note": "Een grotere buffer vangt haperingen in het netwerk op, maar geeft meer vertraging. Na de omschakeltijd zonder geluid gaat PILOT naar de volgende bron en kijkt elke minuut of de hoofdstream terug is.",
+    "levels": "Invoerniveaus", "peak_l": "Piek L", "peak_r": "Piek R", "loudness": "Kort",
+    "live": "Live status", "live_sub": "wat de engine nu binnenkrijgt", "active_source": "Actieve bron", "address": "Adres", "station": "Zender",
+    "now_playing": "Nu te horen", "format": "Formaat", "buffer_fill": "Buffer", "drift": "Klokafwijking", "reconnects": "Herverbindingen", "underruns": "Buffertekorten", "last_error": "Laatste fout",
+    "source": { "primary": "hoofdstream", "backup": "back-up", "file": "terugvalbestand", "none": "geen" }
+  },
+  "proc": {
+    "bypassed": "overbrugd", "active": "actief", "bypass": "Processing overbruggen", "bypass_help": "Stuurt de invoer direct naar de stereo-encoder. De limieten voor deviatie en MPX-power blijven actief.",
+    "agc_sub": "Breedband, traag", "target": "Doel", "max_gain": "Max. versterking", "min_gain": "Min. versterking", "gate": "Gate", "attack": "Attack", "release": "Release", "agc_now": "Versterking nu",
+    "emph_limiter": "Pre-emfase & limiter", "limiter": "Limiter", "emphasis": "Pre-emfase", "emphasis_help": "Europa 50 µs · Amerika 75 µs", "drive": "Drive", "ceiling": "Plafond", "limiter_now": "Reductie nu",
+    "clipper": "Eindclipper", "clipper_sub": "Zachte knie", "knee": "Knie", "clipper_note": "Werkt na de pre-emfase op 192 kHz, zodat pieken binnen de deviatielimiet blijven. Meer drive klinkt luider en voller.", "clipper_now": "Clipping nu",
+    "multiband": "Multibandcompressor", "multiband_sub": "5 banden · live reductie", "crossovers": "Kantelfrequenties", "band": "Band",
+    "gr": "Reductie", "threshold": "Drempel", "ratio": "Ratio", "makeup": "Make-up", "band_gain": "Bandniveau",
+    "presets": "Presets", "presets_sub": "Een preset bewaart alleen de processing-instellingen", "load": "Laden", "no_presets": "Nog geen presets.",
+    "preset_name": "Naam", "preset_desc": "Omschrijving (optioneel)", "save_current": "Huidige opslaan als preset", "apply_first": "Pas je wijzigingen eerst toe of zet ze terug.",
+    "preset_loaded": "Preset \"{{name}}\" geladen.", "preset_saved": "Preset \"{{name}}\" opgeslagen."
+  },
+  "stereo": {
+    "encoder": "Stereo-encoder", "stereo": "Stereo", "mono": "Mono", "mode": "Modus", "mode_help": "Mono zet de pilot en de 38 kHz-hulpdraaggolf uit.",
+    "pilot_level": "Pilotniveau", "pilot_phase": "Pilotfase", "pilot_dev": "Pilotdeviatie", "lowpass": "Audio-laagdoorlaat", "subcarrier": "Stereohulpdraaggolf",
+    "limits": "MPX-veiligheidslimieten", "hard_limits": "harde limieten", "max_dev": "Max. deviatie", "mpx_power": "MPX-power",
+    "bs412": "BS.412 MPX-powerlimiter", "bs412_help": "Meet 60 s MPX-power (incl. pilot en RDS) en verlaagt de versterking geleidelijk.",
+    "limits_note": "Deze limieten kunnen alleen lager: nooit boven 75 kHz piekdeviatie en +3 dBr MPX-power. Een look-ahead-limiter en een laatste harde clip bewaken ze.",
+    "deviation_live": "Deviatie (live)", "peak_hold": "Piek vasthouden", "pilot": "Pilot", "power_live": "MPX-power (60 s)"
+  },
+  "rds": {
+    "receiver": "Ontvangervoorbeeld", "receiver_sub": "wat een autoradio nu laat zien", "disabled": "RDS staat uit",
+    "music": "muziek", "speech": "spraak", "identity": "Zenderidentiteit",
+    "ps_help": "Programme Service-naam, max. 8 tekens.", "pi_help": "4 hexadecimale tekens, uniek per zender.", "pi_bad": "Gebruik 4 hexadecimale tekens (0-9, A-F).",
+    "tp": "Verkeersprogramma", "ta": "Verkeersbericht nu", "ms": "Muziek (aan) of spraak (uit)", "ct": "Elke minuut de klok meesturen",
+    "af": "Alternatieve frequenties", "af_add": "+ Toevoegen", "af_help": "MHz, 87,6 – 107,9, max. 25.", "af_range": "Een AF moet tussen 87,6 en 107,9 MHz liggen.",
+    "dynamic": "dynamisch", "static": "vast", "rt_static": "Vaste RadioText", "rt_static_help": "Te zien als dynamische RT uit staat of er geen titel is.",
+    "dynamic_rt": "Dynamische RadioText", "dynamic_help": "Maakt de RadioText uit de titel in de stream.", "template": "Sjabloon",
+    "template_help": "{song} = volledige titel, {artist}, {title}, {station}", "preview": "Nu",
+    "rt_now": "RadioText nu versturen", "rt_now_help": "Overschrijft de RadioText tot de volgende titel.", "send": "Versturen", "rt_sent": "RadioText verstuurd.",
+    "injection": "Injectie & RDS2", "rds2_help": "Extra hulpdraaggolven op 66,5 / 71,25 / 76 kHz (experimenteel).", "rds2_streams": "RDS2-streams", "rds2_injection": "RDS2-injectie"
+  },
+  "out": {
+    "path": "Zendpad", "monitor": "off-air-monitor", "target": "Doel", "format": "Formaat", "underruns": "Tekorten / overlopen", "detail": "Detail", "error": "fout",
+    "running": "actief", "running_master": "actief · masterklok", "starting": "starten",
+    "micrompx_desc": "MPX naar de Thimeo-encoder via ALSA-loopback", "device": "ALSA-apparaat", "micrompx_device_help": "Afspeelkant van snd-aloop, normaal hw:Loopback,0,0.",
+    "encoder_url": "Webinterface encoder", "encoder_url_help": "Optioneel, voor de status.", "level": "Uitgangsniveau",
+    "soundcard_desc": "Composiet-MPX (192 kHz) of bewerkte audio", "signal": "Signaal", "mode_mpx": "MPX", "mode_audio": "Audio L/R",
+    "sdr_desc": "FM-gemoduleerde I/Q naar een SDR-programma", "command": "Opdracht", "command_help": "Leest I/Q van stdin. {rate} wordt de I/Q-samplerate.",
+    "iq_format": "I/Q-formaat", "iq_rate": "I/Q-snelheid", "sdr_warning": "Alleen op een dummy load of met vergunning: zonder vergunning uitzenden mag niet.",
+    "stream_desc": "Bewerkte audio naar een Icecast-server", "stream_url": "Icecast-URL", "stream_url_help": "icecast://source:wachtwoord@host:poort/mount",
+    "codec": "Codec", "bitrate": "Bitrate"
+  },
+  "act": {
+    "title": "Activiteitenlog", "sub": "elke wijziging, nieuwste eerst", "filter": "Filteren…", "time": "Tijd", "action": "Actie", "detail": "Detail", "empty": "Nog niets vastgelegd.",
+    "a": { "config_patch": "instellingen gewijzigd", "config_replace": "instellingen vervangen", "preset_save": "preset opgeslagen", "preset_delete": "preset verwijderd", "preset_apply": "preset geladen",
+      "rds_radiotext": "RadioText verstuurd", "engine_start": "engine gestart", "auth_setup": "beheerder aangemaakt", "auth_login": "ingelogd", "auth_login_failed": "inloggen mislukt", "auth_password": "wachtwoord gewijzigd" }
+  },
+  "acc": {
+    "title": "Account", "logged_in_as": "Ingelogd als", "session_note": "Een sessie blijft 30 dagen geldig in deze browser. Een nieuw wachtwoord logt alle andere sessies uit.",
+    "logout": "Uitloggen", "password": "Wachtwoord wijzigen", "current": "Huidig wachtwoord", "new": "Nieuw wachtwoord", "change": "Wachtwoord wijzigen", "changed": "Wachtwoord gewijzigd."
+  }
+}

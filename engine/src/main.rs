@@ -69,7 +69,7 @@ fn serve(listen: String, db_path: PathBuf, channel: String) -> anyhow::Result<()
     let state = AppState { db, engine, cfg: Arc::new(Mutex::new(cfg)), token, channel };
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
     rt.block_on(async move {
-        let app = router(state).layer(tower_http::cors::CorsLayer::permissive());
+        let app = router(state);
         let listener = tokio::net::TcpListener::bind(&listen).await?;
         axum::serve(listener, app)
             .with_graceful_shutdown(async {
