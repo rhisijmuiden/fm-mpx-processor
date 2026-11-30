@@ -12,6 +12,7 @@ SupplementaryGroups=audio
 Environment=PILOT_LISTEN=0.0.0.0:8080
 Environment=PILOT_DB=/var/lib/pilot/pilot.db
 Environment=PILOT_CHANNEL=test
+Environment=PILOT_UI_DIR=/usr/share/pilot/ui
 Environment=RUST_LOG=info
 EnvironmentFile=-/etc/pilot/pilot.env
 ExecStart=/usr/local/bin/pilot serve
