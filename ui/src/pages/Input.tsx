@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { post } from "../api";
 import { MeterRow } from "../components/meters";
 import { ApplyBar, Field, Kv, Panel, Seg, Slider, Tag, TextInput, fmt } from "../components/ui";
 import { useMeters } from "../meters";
@@ -6,12 +8,25 @@ import { useApp, useDraft } from "../store";
 
 export function Input() {
   const { t } = useTranslation();
-  const { status } = useApp();
+  const { status, toast, config } = useApp();
+  const [busy, setBusy] = useState(false);
   const m = useMeters();
   const d = useDraft(["input"]);
   if (!d.draft) return null;
   const i = d.draft.input;
+  const c = config!.input;
   const s = status?.input;
+  const forced = s?.forced || "auto";
+  const force = async (src: string) => {
+    setBusy(true);
+    try {
+      await post("/api/input/source", { source: src });
+      toast(src === "auto" ? t("qa.back_auto") : t("input.forced_to", { source: t(`input.source.${src}`) }));
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
+    setBusy(false);
+  };
 
   return (
     <>
@@ -46,6 +61,22 @@ export function Input() {
           <MeterRow label={t("input.loudness")} value={m?.input_loudness.short_term ?? -99} min={-40} max={0} text={`${fmt.lufs(m?.input_loudness.short_term)} LUFS`} />
         </Panel>
       </div>
+
+      <Panel title={t("input.choose")} sub={t("input.choose_sub")}
+        right={s && <Tag kind={forced === "auto" ? "ok" : "warn"}>{forced === "auto" ? t("input.automatic") : t("input.manual")}</Tag>}>
+        <div className="qa" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+          {(["auto", "primary", "backup", "file"] as const).map((src) => {
+            const missing = (src === "backup" && !c.backup_url) || (src === "file" && !c.fallback_file);
+            return (
+              <button key={src} type="button" className={`btn ${forced === src ? "on" : ""}`} aria-pressed={forced === src}
+                disabled={busy || missing || !s} title={missing ? t("input.not_set") : undefined} onClick={() => force(src)}>
+                {src === "auto" ? t("input.automatic") : t(`input.source.${src}`)}
+              </button>
+            );
+          })}
+        </div>
+        <p className="note">{t("input.choose_note")}</p>
+      </Panel>
 
       <Panel title={t("input.live")} sub={t("input.live_sub")}>
         {s ? (

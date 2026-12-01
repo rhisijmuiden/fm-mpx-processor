@@ -36,6 +36,8 @@ pub struct InputStatus {
     pub drift_ppm: f32,
     pub reconnects: u64,
     pub last_error: String,
+    /// Source chosen by hand ("primary", "backup", "file"); empty = automatic.
+    pub forced: String,
 }
 
 /// Decoded audio from a pipeline: interleaved stereo f32 at `rate`.
@@ -64,11 +66,18 @@ impl Drop for Pipeline {
 pub struct InputHandle {
     pub status: Arc<Mutex<InputStatus>>,
     cfg_tx: Sender<InputConfig>,
+    force_tx: Sender<String>,
 }
 
 impl InputHandle {
     pub fn set_config(&self, cfg: &InputConfig) {
         let _ = self.cfg_tx.try_send(cfg.clone());
+    }
+
+    /// Switch to a source by hand ("primary", "backup", "file"), or back to
+    /// automatic failover with "auto". A forced source that fails still fails over.
+    pub fn force_source(&self, kind: &str) {
+        let _ = self.force_tx.try_send(kind.to_string());
     }
 }
 
@@ -90,6 +99,7 @@ pub fn start(
 ) -> InputHandle {
     let status = Arc::new(Mutex::new(InputStatus { source: "none".into(), ..Default::default() }));
     let (cfg_tx, cfg_rx) = bounded::<InputConfig>(4);
+    let (force_tx, force_rx) = bounded::<String>(4);
     let st = status.clone();
     std::thread::Builder::new()
         .name("pilot-input".into())
@@ -98,7 +108,11 @@ pub fn start(
             let has_ffmpeg = ffmpeg_available();
             let mut idx = 0usize;
             let mut primary_retry = Instant::now();
+            let mut forced: Option<String> = None;
             loop {
+                while let Ok(f) = force_rx.try_recv() {
+                    forced = if f == "auto" { None } else { Some(f) };
+                }
                 while let Ok(c) = cfg_rx.try_recv() {
                     if c.url != cfg.url || c.backup_url != cfg.backup_url || c.fallback_file != cfg.fallback_file || c.decoder != cfg.decoder {
                         idx = 0;
@@ -125,6 +139,12 @@ pub fn start(
                     }
                     continue;
                 }
+                if let Some(f) = &forced {
+                    match sources.iter().position(|(k, _)| k == f) {
+                        Some(i) => idx = i,
+                        None => forced = None,
+                    }
+                }
                 if idx >= sources.len() {
                     idx = 0;
                 }
@@ -140,6 +160,7 @@ pub fn start(
                     s.url = redact(&url);
                     s.connected = false;
                     s.target_ms = cfg.buffer_ms;
+                    s.forced = forced.clone().unwrap_or_default();
                 }
                 tracing::info!(source = kind, url = %redact(&url), ffmpeg = use_ffmpeg, "opening input");
                 let pipe = if kind == "file" {
@@ -148,7 +169,18 @@ pub fn start(
                     decode::open_stream(&url, use_ffmpeg)
                 };
                 let result = match pipe {
-                    Ok(p) => run_pipeline(p, kind, &cfg, &mut producer, &meta_tx, &st, &cfg_rx, kind != "primary", &mut primary_retry),
+                    Ok(p) => run_pipeline(
+                        p,
+                        kind,
+                        &cfg,
+                        &mut producer,
+                        &meta_tx,
+                        &st,
+                        &cfg_rx,
+                        &force_rx,
+                        kind != "primary" && forced.is_none(),
+                        &mut primary_retry,
+                    ),
                     Err(e) => Err(e),
                 };
                 match result {
@@ -157,6 +189,12 @@ pub fn start(
                         idx = 0;
                     }
                     Ok(Next::RetryPrimary) => idx = 0,
+                    Ok(Next::Force(f)) => {
+                        forced = if f == "auto" { None } else { Some(f) };
+                        if forced.is_none() {
+                            idx = 0;
+                        }
+                    }
                     Err(e) => {
                         tracing::warn!(source = kind, error = %e, "input failed");
                         let mut s = st.lock();
@@ -164,6 +202,8 @@ pub fn start(
                         s.last_error = e.to_string();
                         s.reconnects += 1;
                         drop(s);
+                        // A source picked by hand that fails: back to automatic failover.
+                        forced = None;
                         idx += 1;
                         if idx >= sources.len() {
                             idx = 0;
@@ -177,12 +217,13 @@ pub fn start(
             }
         })
         .expect("spawn input thread");
-    InputHandle { status, cfg_tx }
+    InputHandle { status, cfg_tx, force_tx }
 }
 
 enum Next {
     Reconfigure(InputConfig),
     RetryPrimary,
+    Force(String),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -194,6 +235,7 @@ fn run_pipeline(
     meta_tx: &Sender<StreamMeta>,
     st: &Arc<Mutex<InputStatus>>,
     cfg_rx: &Receiver<InputConfig>,
+    force_rx: &Receiver<String>,
     on_fallback: bool,
     primary_retry: &mut Instant,
 ) -> anyhow::Result<Next> {
@@ -209,6 +251,9 @@ fn run_pipeline(
     loop {
         if let Ok(c) = cfg_rx.try_recv() {
             return Ok(Next::Reconfigure(c));
+        }
+        if let Ok(f) = force_rx.try_recv() {
+            return Ok(Next::Force(f));
         }
         if on_fallback && got_audio && Instant::now() > *primary_retry && kind != "primary" {
             // Periodically try to get back to the primary stream.

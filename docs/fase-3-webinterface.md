@@ -51,6 +51,30 @@ wordt in de browser onthouden. Teksten staan in `ui/src/locales/en.json` en `nl.
 `npm run build`) en zet hem in `/usr/share/pilot/ui`. De lettertypen (Unbounded, Manrope,
 JetBrains Mono) zitten in de build, dus de interface werkt ook zonder internet.
 
+## Interface v2 (v0.3.1)
+
+Na de schets van 1 december is de interface opnieuw ingedeeld:
+
+- **On-air balk** bovenaan elke pagina: ON AIR / STAND-BY, de PS-naam, wat er nu speelt en de
+  status van invoer, MicroMPX en kanaal. Op het dashboard staan daaronder de drie belangrijkste
+  meters groot (piekdeviatie, MPX-power, luidheid) met de limiet als rode lijn; op de andere
+  pagina's staan ze compact in één regel.
+- **Menu met statuslampjes**: elke pagina heeft een groen, oranje of rood lampje en een korte
+  waarde (codec, actieve preset, PS-naam, aantal actieve uitgangen).
+- **Dashboard**: signaalketen als raster (klik op een stap om hem in te stellen), meterbrug
+  (niveau in, reductie per stap, niveau uit), MPX-spectrum, luidheid van de laatste 10 minuten,
+  wat de radio laat zien, snelle acties en meldingen.
+- **Snelle acties**: RadioText sturen, klank (preset) wisselen, naar de back-upstream en terug,
+  verkeersbericht (TA) aan/uit.
+- **Processing per stap**: tabbladen per stap in de keten. Multiband met een bandgrafiek waarin
+  je de kantelfrequenties versleept, per band een compressiecurve en draaiknoppen (slepen,
+  pijltjestoetsen, scrollwiel of een waarde intypen). Presets als knoppen met de actieve preset
+  gemarkeerd, A/B-vergelijken (A = de klank toen je de pagina opende, B = je wijzigingen) en
+  drie snelle schuiven (dichtheid, laag, helderheid) die meerdere instellingen tegelijk zetten.
+- **Invoer met de hand kiezen**: automatisch, hoofdstream, back-up of terugvalbestand
+  (`POST /api/input/source`). Een handmatige keuze blijft staan tot je weer op Automatisch drukt.
+- **Mobiel**: onder 900 px een tabbalk onderin (Live, Invoer, Klank, RDS, Meer) en een uitschuifmenu.
+
 ## Nog niet in deze fase (fase 4)
 
 - Info & updates: controleren op updates, updaten en wisselen tussen productie en test vanuit

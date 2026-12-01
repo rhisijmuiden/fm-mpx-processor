@@ -26,7 +26,8 @@ Passwords are stored as argon2id hashes, minimum 8 characters.
 |---|---|---|
 | GET | `/api/health` | Liveness check |
 | GET | `/api/info` | Name, version, git commit, channel (`production`/`test`), languages, host, uptime |
-| GET | `/api/status` | Engine (clock, buffering, uptime), input, outputs |
+| GET | `/api/status` | Engine (clock, buffering, uptime), input (incl. `forced`), outputs |
+| POST | `/api/input/source` | `{"source":"auto"\|"primary"\|"backup"\|"file"}` pin the input to one source, or `auto` to return to automatic failover (v0.3.1) |
 | GET | `/api/config` | Full active configuration |
 | PUT | `/api/config` | Replace the configuration |
 | PATCH | `/api/config` | JSON merge patch (RFC 7386), e.g. `{"rds":{"ps":"RADIO 1"}}` |
