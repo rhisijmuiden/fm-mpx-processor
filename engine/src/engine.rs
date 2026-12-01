@@ -51,6 +51,10 @@ impl EngineHandle {
         let _ = self.cmd.send(Command::RadioText(text.to_string()));
     }
 
+    pub fn force_source(&self, kind: &str) {
+        self.input_handle.force_source(kind);
+    }
+
     pub fn reset_loudness(&self) {
         let _ = self.cmd.send(Command::ResetLoudness);
     }

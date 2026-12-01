@@ -170,6 +170,7 @@ export function Kv({ rows }: { rows: [ReactNode, ReactNode][] }) {
 }
 
 export const fmt = {
+  n: (v: number, d = 1) => (Number.isFinite(v) ? (v < 0 ? "−" + Math.abs(v).toFixed(d) : v.toFixed(d)) : "–"),
   db: (v: number | undefined, d = 1) => (v === undefined || !Number.isFinite(v) || v < -150 ? "–∞" : v.toFixed(d)),
   signed: (v: number, d = 1) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d),
   lufs: (v: number | undefined) => (v === undefined || !Number.isFinite(v) || v < -70 ? "–" : v.toFixed(1)),
