@@ -1,102 +1,127 @@
 import { useTranslation } from "react-i18next";
 import { post } from "../api";
 import { Chain } from "../components/Chain";
-import { Gauge, LufsPlot, RdsLcd, Spectrum, VMeter } from "../components/meters";
+import { LufsPlot, Spectrum } from "../components/meters";
+import { QuickActions } from "../components/QuickActions";
 import { Panel, Tag, fmt } from "../components/ui";
 import { usePoll, useTick } from "../hooks";
 import { useMeters } from "../meters";
+import { usePresets } from "../presets";
 import { PTY_RDS } from "../rdsdata";
+import { useHealth } from "../status";
 import { useApp } from "../store";
+
+/** Vertical bars: input L/R, gain reduction per stage, output L/R. */
+function MeterBridge() {
+  const { t } = useTranslation();
+  const m = useMeters();
+  const lvl = (db: number | undefined) => Math.max(0, Math.min(100, (((db ?? -99) + 60) / 60) * 100));
+  const red = (db: number | undefined, max = 12) => Math.max(0, Math.min(100, ((db ?? 0) / max) * 100));
+  const cols: { k: string; kind: "l" | "r" | "gr"; h: number; title: string }[] = [
+    { k: "L", kind: "l", h: lvl(m?.input_peak_db[0]), title: `${t("dash.in")} L ${fmt.db(m?.input_peak_db[0])} dBFS` },
+    { k: "R", kind: "r", h: lvl(m?.input_peak_db[1]), title: `${t("dash.in")} R ${fmt.db(m?.input_peak_db[1])} dBFS` },
+    { k: "AGC", kind: "gr", h: red(m ? Math.abs(m.agc_gain_db) : 0), title: `AGC ${m ? fmt.signed(m.agc_gain_db) : "–"} dB` },
+    ...[0, 1, 2, 3, 4].map((i) => ({ k: `B${i + 1}`, kind: "gr" as const, h: red(m?.band_gr_db[i]), title: `${t("proc.band")} ${i + 1} ${(m?.band_gr_db[i] ?? 0).toFixed(1)} dB` })),
+    { k: "LIM", kind: "gr", h: red(m?.limiter_gr_db, 6), title: `${t("proc.limiter")} ${(m?.limiter_gr_db ?? 0).toFixed(1)} dB` },
+    { k: "L", kind: "l", h: lvl(m?.output_peak_db[0]), title: `${t("dash.out")} L ${fmt.db(m?.output_peak_db[0])} dBFS` },
+    { k: "R", kind: "r", h: lvl(m?.output_peak_db[1]), title: `${t("dash.out")} R ${fmt.db(m?.output_peak_db[1])} dBFS` },
+  ];
+  return (
+    <>
+      <div className="bridge" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
+        {cols.map((c, i) => (
+          <div className="c" key={i} title={c.title}>
+            <div className="tr"><span className={c.kind === "gr" ? "gr" : `lvl ${c.kind === "r" ? "r" : ""}`} style={{ height: `${c.h}%` }} /></div>
+            <em>{c.k}</em>
+          </div>
+        ))}
+      </div>
+      <div className="bridge-sc"><span>{t("dash.level_in")}</span><span>{t("dash.reduction")}</span><span>{t("dash.level_out")}</span></div>
+    </>
+  );
+}
+
+function Notices() {
+  const { t } = useTranslation();
+  const { notices } = useHealth();
+  return (
+    <Panel title={t("dash.notices")} className="o-notices">
+      <div className="notices">
+        {notices.map((n, i) => (
+          <div className="n" key={i}>
+            <i style={{ background: n.dot ? `var(--${n.dot})` : "var(--text3)" }} />
+            <div style={{ minWidth: 0 }}><b>{n.title}</b>{n.sub && <span>{n.sub}</span>}</div>
+          </div>
+        ))}
+        {!notices.length && <div className="empty">{t("common.loading")}</div>}
+      </div>
+    </Panel>
+  );
+}
 
 export function Dashboard() {
   const { t } = useTranslation();
   const { config: c, status, toast } = useApp();
   const m = useMeters();
+  const presets = usePresets();
   const spec = usePoll<{ db: number[]; max_hz: number }>("/api/spectrum?bins=768", 250);
-  const tick = useTick(500);
+  const tick = useTick(1000);
   if (!c) return null;
-  const maxDev = c.limits.max_deviation_khz;
-  const devFrac = (m?.deviation_hold_khz ?? 0) / 100;
-  const pwr = m?.mpx_power_dbr ?? -9;
-  const pwrLim = c.limits.mpx_power_dbr;
-  const devState = !m ? "" : m.deviation_hold_khz > maxDev - 0.2 ? "warn" : "ok";
-  const pwrState = !m ? "" : pwr > pwrLim - 0.1 ? "warn" : "ok";
   const resetLufs = () => post("/api/meters/reset-loudness").then(() => toast(t("dash.lufs_reset")));
+  const np = status?.input.now_playing;
 
   return (
-    <>
-      <Panel title={t("dash.chain")} sub={t("dash.chain_sub")}
-        right={<><Tag kind="ok">192 kHz MPX</Tag>{m && <Tag kind={m.dsp_load > 0.8 ? "warn" : "ion"}>DSP {(m.dsp_load * 100).toFixed(0)} %</Tag>}</>}>
-        <Chain />
-      </Panel>
+    <div className="dash2">
+      <div className="colL">
+        <Panel className="o-chain" title={t("dash.chain")} sub={t("dash.chain_sub")}
+          right={<span className="mono" style={{ fontSize: 11, color: "var(--text3)" }}>
+            {t("dash.preset")} <b style={{ color: "var(--text)", fontWeight: 500 }}>{presets.active ?? t("dash.custom")}</b>
+            {m && <> · DSP {(m.dsp_load * 100).toFixed(0)} %</>}
+          </span>}>
+          <Chain />
+        </Panel>
 
-      <div className="row c4">
-        <Panel title={t("dash.deviation")} right={<Tag kind={devState as "ok"}>{devState === "warn" ? t("dash.at_limit") : t("dash.within")}</Tag>}>
-          <div className="gauge">
-            <Gauge frac={devFrac} limitFrac={maxDev / 100} />
-            <div className="read"><b>{m ? m.deviation_hold_khz.toFixed(1) : "–"}</b><small>kHz · {t("dash.limit")} {maxDev}</small></div>
-          </div>
-        </Panel>
-        <Panel title={t("dash.mpx_power")} right={<Tag kind="ion">ITU-R BS.412</Tag>}>
-          <div className="gauge">
-            <Gauge frac={(pwr + 9) / 15} limitFrac={(pwrLim + 9) / 15} color="#9D7BFF" />
-            <div className="read"><b className={pwrState === "warn" ? "warnc" : ""}>{m ? fmt.signed(pwr, 2) : "–"}</b><small>dBr · {t("dash.limit")} {fmt.signed(pwrLim)}</small></div>
-          </div>
-        </Panel>
-        <Panel title={t("dash.loudness")} right={<button className="btn sm ghost" onClick={resetLufs}>{t("dash.reset")}</button>}>
-          <div className="bigread">
-            <div className="br"><div className="k">{t("dash.momentary")}</div><div className="v">{fmt.lufs(m?.output_loudness.momentary)}<small>LUFS</small></div></div>
-            <div className="br"><div className="k">{t("dash.short_term")}</div><div className="v">{fmt.lufs(m?.output_loudness.short_term)}<small>LUFS</small></div></div>
-          </div>
-          <div className="bigread" style={{ marginTop: 10 }}>
-            <div className="br"><div className="k">{t("dash.integrated")}</div><div className="v">{fmt.lufs(m?.output_loudness.integrated)}<small>LUFS</small></div>
-              <div className="t">{t("dash.input_lufs")}: {fmt.lufs(m?.input_loudness.short_term)} LUFS</div></div>
-          </div>
-        </Panel>
-        <Panel title={t("dash.safety")} right={<Tag kind={m && m.hard_clips > 0 ? "crit" : "ok"}>{m && m.hard_clips > 0 ? t("dash.check") : "OK"}</Tag>}>
-          <div className="bigread">
-            <div className="br"><div className="k">{t("dash.bs412_gain")}</div><div className="v" style={{ fontSize: 24 }}>{m ? fmt.signed(m.bs412_gain_db) : "–"}<small>dB</small></div></div>
-            <div className="br"><div className="k">{t("dash.composite")}</div><div className="v" style={{ fontSize: 24 }}>{m ? fmt.signed(m.composite_limiter_db) : "–"}<small>dB</small></div></div>
-          </div>
-          <div className="bigread" style={{ marginTop: 10 }}>
-            <div className="br"><div className="k">{t("dash.hard_clips")}</div><div className={`v ${m && m.hard_clips > 0 ? "err" : "okc"}`} style={{ fontSize: 24 }}>{m?.hard_clips ?? "–"}</div><div className="t">{t("dash.hard_clips_sub")}</div></div>
-          </div>
-        </Panel>
-      </div>
-
-      <div className="row dash-a">
-        <Panel title={t("dash.spectrum")} sub="0 – 80 kHz · dB"
-          right={<div className="legend"><span><i style={{ background: "var(--ion)" }} />L+R</span><span><i style={{ background: "#fff" }} />{t("dash.pilot")} 19k</span><span><i style={{ background: "var(--right)" }} />L−R 38k</span><span><i style={{ background: "var(--plasma)" }} />RDS 57k</span></div>}>
+        <Panel className="o-spec" title={t("dash.spectrum")} sub="0 – 80 kHz"
+          right={<div className="legend">
+            <span><i style={{ background: "var(--ion)" }} />L+R</span>
+            <span><i style={{ background: "#fff" }} />{t("dash.pilot")} <b className="mono">{c.stereo.stereo ? c.stereo.pilot_pct.toFixed(1) : "0.0"} %</b></span>
+            <span><i style={{ background: "var(--right)" }} />L−R 38k</span>
+            <span><i style={{ background: "var(--plasma)" }} />RDS <b className="mono">{c.rds.enabled ? c.rds.injection_pct.toFixed(1) : "0.0"} %</b></span>
+          </div>}>
           <Spectrum db={spec?.db ?? null} maxKhz={(spec?.max_hz ?? 96000) / 1000} />
-          <div className="row c4" style={{ marginTop: 14, gap: 12 }}>
-            <div className="br"><div className="k">{t("dash.pilot")}</div><div className="v" style={{ fontSize: 22 }}>{c.stereo.stereo ? c.stereo.pilot_pct.toFixed(1) : "0.0"}<small>%</small></div><div className="t">{m ? m.pilot_khz.toFixed(2) : "–"} kHz</div></div>
-            <div className="br"><div className="k">RDS</div><div className="v" style={{ fontSize: 22 }}>{c.rds.enabled ? c.rds.injection_pct.toFixed(1) : "0.0"}<small>%</small></div><div className="t">{m ? m.rds_khz.toFixed(2) : "–"} kHz</div></div>
-            <div className="br"><div className="k">{t("dash.agc")}</div><div className="v" style={{ fontSize: 22 }}>{m ? fmt.signed(m.agc_gain_db) : "–"}<small>dB</small></div><div className="t">{m?.agc_gated ? t("dash.gated") : t("dash.active")}</div></div>
-            <div className="br"><div className="k">{t("dash.buffer")}</div><div className="v" style={{ fontSize: 22 }}>{status ? (status.input.buffer_ms / 1000).toFixed(2) : "–"}<small>s</small></div><div className="t">{status ? `${fmt.signed(status.input.drift_ppm, 0)} ppm` : ""}</div></div>
-          </div>
         </Panel>
-        <Panel title={t("dash.levels")} sub="dBFS">
-          <div className="vu">
-            <VMeter label={t("dash.in") + " L"} kind="l" value={m?.input_peak_db[0] ?? -99} text={fmt.db(m?.input_peak_db[0])} />
-            <VMeter label={t("dash.in") + " R"} kind="r" value={m?.input_peak_db[1] ?? -99} text={fmt.db(m?.input_peak_db[1])} />
-            <VMeter label="AGC" kind="gr" value={m ? Math.max(0, -m.agc_gain_db) : 0} min={0} max={12} text={m ? fmt.signed(m.agc_gain_db) : "–"} />
-            <VMeter label="LIM" kind="gr" value={m?.limiter_gr_db ?? 0} min={0} max={12} text={m ? m.limiter_gr_db.toFixed(1) : "–"} />
-            <VMeter label={t("dash.out") + " L"} kind="l" value={m?.output_peak_db[0] ?? -99} text={fmt.db(m?.output_peak_db[0])} />
-            <VMeter label={t("dash.out") + " R"} kind="r" value={m?.output_peak_db[1] ?? -99} text={fmt.db(m?.output_peak_db[1])} />
-          </div>
-          <div className="ph" style={{ margin: "16px 0 8px" }}>
-            <h3>{t("dash.history")}</h3><span className="sub">{t("dash.last_60")}</span>
-            <div className="r legend"><span><i style={{ background: "var(--ion)" }} />M</span><span><i style={{ background: "var(--plasma)" }} />S</span></div>
-          </div>
-          <LufsPlot tick={tick} />
+
+        <Panel className="o-loud" title={t("dash.loudness_10")}
+          right={<>
+            <span className="mono" style={{ fontSize: 12, color: "var(--text3)" }}>
+              {t("dash.integrated").toLowerCase()} <b style={{ color: "var(--text)", fontWeight: 500 }}>{fmt.lufs(m?.output_loudness.integrated)} LUFS</b> · {t("dash.input_lufs").toLowerCase()} {fmt.lufs(m?.input_loudness.short_term)}
+            </span>
+            <button className="btn sm ghost" onClick={resetLufs}>{t("dash.reset")}</button>
+          </>}>
+          <LufsPlot tick={tick} target={c.processing.agc.target_db} long />
         </Panel>
       </div>
 
-      <Panel title={t("dash.now_on_air")} right={<>{c.rds.rds2.enabled && <Tag kind="plasma">RDS2</Tag>}{status?.input.now_playing && <Tag>{status.input.station || t("dash.stream")}</Tag>}</>}>
-        <RdsLcd ps={c.rds.enabled ? (m?.rds_ps ?? c.rds.ps) : ""} rt={c.rds.enabled ? (m?.rds_rt ?? "") : t("rds.disabled")}
-          meta={[["PI", c.rds.pi], ["PTY", `${c.rds.pty} ${PTY_RDS[c.rds.pty] ?? ""}`], ["TP", c.rds.tp ? t("common.on") : t("common.off")],
-            ["TA", c.rds.ta ? t("common.on") : t("common.off")], ["AF", String(c.rds.af_mhz.length)], ["CT", c.rds.ct ? t("common.on") : t("common.off")]]} />
-      </Panel>
-    </>
+      <div className="colR">
+        <Panel className="o-bridge" title={t("dash.bridge")}>
+          <MeterBridge />
+        </Panel>
+
+        <section className="lcd o-lcd">
+          <div className="ph" style={{ marginBottom: 8 }}><h3>{t("dash.radio_shows")}</h3>{c.rds.rds2.enabled && <span className="r"><Tag kind="plasma">RDS2</Tag></span>}</div>
+          <div className="ps">{c.rds.enabled ? (m?.rds_ps ?? c.rds.ps).padEnd(8, " ").slice(0, 8) : "        "}</div>
+          <div className="rt">{c.rds.enabled ? (m?.rds_rt || np || " ") : t("rds.disabled")}</div>
+          <div className="meta">
+            {([["PI", c.rds.pi], ["PTY", `${c.rds.pty} ${PTY_RDS[c.rds.pty] ?? ""}`], ["TP", c.rds.tp ? t("common.on") : t("common.off")],
+              ["TA", c.rds.ta ? t("common.on") : t("common.off")], ["AF", String(c.rds.af_mhz.length)]] as const).map(([k, v]) => (
+              <span key={k}>{k} <b>{v}</b></span>
+            ))}
+          </div>
+        </section>
+
+        <QuickActions />
+        <Notices />
+      </div>
+    </div>
   );
 }

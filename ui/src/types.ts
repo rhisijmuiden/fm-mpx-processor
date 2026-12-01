@@ -52,7 +52,7 @@ export interface Meters {
 export interface InputStatus {
   source: string; url: string; connected: boolean; codec: string; decoder: string;
   sample_rate: number; channels: number; station: string; now_playing: string;
-  buffer_ms: number; target_ms: number; drift_ppm: number; reconnects: number; last_error: string;
+  buffer_ms: number; target_ms: number; drift_ppm: number; reconnects: number; last_error: string; forced: string;
 }
 
 export interface EngineStatus {

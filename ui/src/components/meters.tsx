@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from "react";
-import { history } from "../meters";
+import { history, longHistory } from "../meters";
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, Number.isFinite(x) ? x : 0));
 
@@ -141,8 +141,8 @@ export function Spectrum({ db, maxKhz = 96, shownKhz = 80 }: { db: number[] | nu
   return <canvas ref={ref} className="spec" />;
 }
 
-/** Output loudness of the last 60 s (momentary and short-term). */
-export function LufsPlot({ tick, target }: { tick: number; target?: number }) {
+/** Output loudness over the last 60 s or 10 min (momentary and short-term). */
+export function LufsPlot({ tick, target, long }: { tick: number; target?: number; long?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -163,19 +163,21 @@ export function LufsPlot({ tick, target }: { tick: number; target?: number }) {
       ctx.beginPath(); ctx.moveTo(0, y(target)); ctx.lineTo(W, y(target)); ctx.stroke(); ctx.setLineDash([]);
     }
     const now = Date.now();
-    const x = (t: number) => W - ((now - t) / 60000) * W;
+    const span = long ? 600_000 : 60_000;
+    const src = long ? longHistory : history;
+    const x = (t: number) => W - ((now - t) / span) * W;
     const line = (key: "m" | "s", col: string, w: number) => {
       ctx.beginPath();
       let started = false;
-      for (const p of history) {
+      for (const p of src) {
         if (!Number.isFinite(p[key]) || p[key] < -70) { started = false; continue; }
         if (!started) { ctx.moveTo(x(p.t), y(p[key])); started = true; } else ctx.lineTo(x(p.t), y(p[key]));
       }
       ctx.strokeStyle = col; ctx.lineWidth = w * d; ctx.stroke();
     };
-    line("m", "rgba(92,225,255,.45)", 1);
+    if (!long) line("m", "rgba(92,225,255,.45)", 1);
     line("s", "#9D7BFF", 2);
-  }, [tick, target]);
+  }, [tick, target, long]);
   return <canvas ref={ref} className="lufsplot" />;
 }
 

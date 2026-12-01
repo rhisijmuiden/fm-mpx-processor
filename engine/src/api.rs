@@ -69,6 +69,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/spectrum", get(spectrum))
         .route("/api/devices", get(devices))
         .route("/api/rds/radiotext", post(set_radiotext))
+        .route("/api/input/source", post(set_source))
         .route("/api/presets", get(list_presets).post(save_preset))
         .route("/api/presets/:name", get(get_preset).delete(delete_preset))
         .route("/api/presets/:name/apply", post(apply_preset))
@@ -283,6 +284,21 @@ pub fn compute_spectrum(samples: &[f32], bins: usize) -> Vec<f32> {
             20.0 * (peak * 4.0 / n as f32).max(1e-7).log10()
         })
         .collect()
+}
+
+#[derive(Deserialize)]
+struct SourceBody {
+    source: String,
+}
+
+/// Pick the input source by hand ("primary", "backup", "file") or "auto".
+async fn set_source(State(st): State<AppState>, h: HeaderMap, Json(b): Json<SourceBody>) -> Result<Json<Value>, ApiError> {
+    if !matches!(b.source.as_str(), "auto" | "primary" | "backup" | "file") {
+        return Err(ApiError(StatusCode::BAD_REQUEST, i18n::t(lang(&h, None), "error.invalid_json")));
+    }
+    st.engine.force_source(&b.source);
+    st.db.log("input.source", &b.source);
+    Ok(Json(json!({ "ok": true, "source": b.source })))
 }
 
 #[derive(Deserialize)]
