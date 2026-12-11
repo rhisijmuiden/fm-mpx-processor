@@ -291,9 +291,9 @@ struct SourceBody {
     source: String,
 }
 
-/// Pick the input source by hand ("primary", "backup", "file") or "auto".
+/// Pick the input source by hand ("push", "srt", "primary", "backup", "file") or "auto".
 async fn set_source(State(st): State<AppState>, h: HeaderMap, Json(b): Json<SourceBody>) -> Result<Json<Value>, ApiError> {
-    if !matches!(b.source.as_str(), "auto" | "primary" | "backup" | "file") {
+    if !matches!(b.source.as_str(), "auto" | "push" | "srt" | "primary" | "backup" | "file") {
         return Err(ApiError(StatusCode::BAD_REQUEST, i18n::t(lang(&h, None), "error.invalid_json")));
     }
     st.engine.force_source(&b.source);

@@ -27,7 +27,7 @@ Passwords are stored as argon2id hashes, minimum 8 characters.
 | GET | `/api/health` | Liveness check |
 | GET | `/api/info` | Name, version, git commit, channel (`production`/`test`), languages, host, uptime |
 | GET | `/api/status` | Engine (clock, buffering, uptime), input (incl. `forced`), outputs |
-| POST | `/api/input/source` | `{"source":"auto"\|"primary"\|"backup"\|"file"}` pin the input to one source, or `auto` to return to automatic failover (v0.3.1) |
+| POST | `/api/input/source` | `{"source":"auto"\|"push"\|"srt"\|"primary"\|"backup"\|"file"}` pin the input to one source, or `auto` to return to automatic failover (v0.3.1; `push`/`srt` v0.3.2) |
 | GET | `/api/config` | Full active configuration |
 | PUT | `/api/config` | Replace the configuration |
 | PATCH | `/api/config` | JSON merge patch (RFC 7386), e.g. `{"rds":{"ps":"RADIO 1"}}` |
@@ -53,7 +53,14 @@ outside their range are clamped and listed in `adjusted`. **Hard limits** cannot
 ## Configuration sections
 
 - `input`: `url`, `backup_url`, `fallback_file`, `decoder` (`auto`/`ffmpeg`/`native`),
-  `buffer_ms`, `gain_db`, `failover_s`.
+  `buffer_ms`, `gain_db`, `failover_s`, `push` (direct Icecast-source receiver: `enabled`,
+  `bind`, `port` (TCP, default 8010), `mount`, `user`, `password`), `srt` (SRT listener:
+  `enabled`, `bind`, `port` (UDP, default 9000), `passphrase`, `latency_ms`). Priority:
+  push → SRT → primary → backup → file. `GET /api/status` → `input.push` / `input.srt`
+  show whether the receivers listen and who is connected (v0.3.2).
+- Push receiver (on its own port): `SOURCE` or `PUT /<mount>` with Basic auth; title updates via
+  `GET /admin/metadata?mode=updinfo&mount=/<mount>&song=…` (Basic auth) or
+  `GET /admin.cgi?mode=updinfo&pass=…&song=…`.
 - `processing`: `bypass`, `agc`, `multiband` (4 crossovers, 5 bands with threshold, ratio,
   knee, attack, release, makeup, gain), `emphasis` (`50us`/`75us`/`off`), `limiter`, `clipper`.
 - `stereo`: `stereo`, `pilot_pct`, `pilot_phase_deg`.

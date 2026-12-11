@@ -43,7 +43,7 @@ export function useHealth() {
   errOuts.forEach((o) => notices.push({ dot: "crit", title: t("notice.output_error", { name: t(`output.name.${o.name}`, { defaultValue: o.name }) }), sub: o.error }));
   if (m && m.hard_clips > 0) notices.push({ dot: "crit", title: t("notice.hard_clips", { n: m.hard_clips }), sub: t("notice.hard_clips_sub") });
   if (inp?.forced) notices.push({ dot: "warn", title: t("notice.forced", { source: t(`input.source.${inp.forced}`, { defaultValue: inp.forced }) }), sub: t("notice.forced_sub") });
-  else if (inp?.connected && inp.source !== "primary") notices.push({ dot: "warn", title: t("notice.on_fallback", { source: t(`input.source.${inp.source}`, { defaultValue: inp.source }) }), sub: t("notice.on_fallback_sub") });
+  else if (inp?.connected && (inp.source === "backup" || inp.source === "file")) notices.push({ dot: "warn", title: t("notice.on_fallback", { source: t(`input.source.${inp.source}`, { defaultValue: inp.source }) }), sub: t("notice.on_fallback_sub") });
   if (!c.input.backup_url) notices.push({ dot: "warn", title: t("notice.no_backup"), sub: t("notice.no_backup_sub") });
   if (c.processing.bypass) notices.push({ dot: "warn", title: t("notice.bypass"), sub: t("notice.bypass_sub") });
   if (!outs.length) notices.push({ dot: "warn", title: t("notice.no_outputs"), sub: t("notice.no_outputs_sub") });

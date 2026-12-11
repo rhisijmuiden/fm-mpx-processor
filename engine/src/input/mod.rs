@@ -1,9 +1,12 @@
-//! Audio input: Icecast/Shoutcast (MP3, AAC, HE-AAC via ffmpeg) with ICY metadata,
+//! Audio input: direct push (Icecast source protocol) and SRT from a playout system,
+//! Icecast/Shoutcast (MP3, AAC, HE-AAC via ffmpeg) with ICY metadata,
 //! a backup stream and a local fallback file. Decoded audio is resampled to 48 kHz
 //! with drift compensation and written to a lock-free ring buffer.
 
 mod decode;
 mod icy;
+pub mod push;
+pub mod srt;
 
 use crate::config::{Decoder, InputConfig};
 use crate::dsp::resampler::Resampler;
@@ -20,7 +23,7 @@ pub const RING_SECONDS: usize = 12;
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct InputStatus {
-    /// "primary", "backup", "file" or "none".
+    /// "push", "srt", "primary", "backup", "file" or "none".
     pub source: String,
     pub url: String,
     pub connected: bool,
@@ -36,8 +39,10 @@ pub struct InputStatus {
     pub drift_ppm: f32,
     pub reconnects: u64,
     pub last_error: String,
-    /// Source chosen by hand ("primary", "backup", "file"); empty = automatic.
+    /// Source chosen by hand ("push", "srt", "primary", "backup", "file"); empty = automatic.
     pub forced: String,
+    pub push: push::PushStatus,
+    pub srt: srt::SrtStatus,
 }
 
 /// Decoded audio from a pipeline: interleaved stereo f32 at `rate`.
@@ -74,7 +79,7 @@ impl InputHandle {
         let _ = self.cfg_tx.try_send(cfg.clone());
     }
 
-    /// Switch to a source by hand ("primary", "backup", "file"), or back to
+    /// Switch to a source by hand ("push", "srt", "primary", "backup", "file"), or back to
     /// automatic failover with "auto". A forced source that fails still fails over.
     pub fn force_source(&self, kind: &str) {
         let _ = self.force_tx.try_send(kind.to_string());
@@ -100,7 +105,10 @@ pub fn start(
     let status = Arc::new(Mutex::new(InputStatus { source: "none".into(), ..Default::default() }));
     let (cfg_tx, cfg_rx) = bounded::<InputConfig>(4);
     let (force_tx, force_rx) = bounded::<String>(4);
+    let push_srv = push::PushServer::start(cfg.push.clone());
+    let srt_srv = srt::SrtServer::start(cfg.srt.clone());
     let st = status.clone();
+    let live = Live { push: push_srv.clone(), srt: srt_srv.clone() };
     std::thread::Builder::new()
         .name("pilot-input".into())
         .spawn(move || {
@@ -114,19 +122,13 @@ pub fn start(
                     forced = if f == "auto" { None } else { Some(f) };
                 }
                 while let Ok(c) = cfg_rx.try_recv() {
-                    if c.url != cfg.url || c.backup_url != cfg.backup_url || c.fallback_file != cfg.fallback_file || c.decoder != cfg.decoder {
+                    live.set_config(&c);
+                    if source_changed(&cfg, &c) {
                         idx = 0;
                     }
                     cfg = c;
                 }
-                let sources: Vec<(&str, String)> = [
-                    ("primary", cfg.url.clone()),
-                    ("backup", cfg.backup_url.clone()),
-                    ("file", cfg.fallback_file.clone()),
-                ]
-                .into_iter()
-                .filter(|(_, u)| !u.trim().is_empty())
-                .collect();
+                let sources = live.sources(&cfg);
                 if sources.is_empty() {
                     {
                         let mut s = st.lock();
@@ -134,6 +136,7 @@ pub fn start(
                         s.connected = false;
                     }
                     if let Ok(c) = cfg_rx.recv_timeout(Duration::from_millis(500)) {
+                        live.set_config(&c);
                         cfg = c;
                         idx = 0;
                     }
@@ -142,6 +145,17 @@ pub fn start(
                 if let Some(f) = &forced {
                     match sources.iter().position(|(k, _)| k == f) {
                         Some(i) => idx = i,
+                        // A direct source picked by hand that is not connected (yet): wait for it.
+                        None if (f == "push" || f == "srt") && live.enabled(f, &cfg) => {
+                            st.lock().forced = f.clone();
+                            {
+                                let mut s = st.lock();
+                                s.source = f.clone();
+                                s.connected = false;
+                            }
+                            std::thread::sleep(Duration::from_millis(250));
+                            continue;
+                        }
                         None => forced = None,
                     }
                 }
@@ -154,43 +168,43 @@ pub fn start(
                     Decoder::Native => false,
                     Decoder::Auto => has_ffmpeg,
                 };
+                let mut push_gen = None;
+                let pipe = match kind {
+                    "push" => match live.push.take() {
+                        Some((info, reader)) => {
+                            let gen = reader.gen;
+                            push_gen = Some(gen);
+                            let station = info.station.clone();
+                            decode::open_reader(Box::new(reader), &info.codec, &info.station, use_ffmpeg).map(|(p, meta)| {
+                                live.push.attach_meta(gen, meta, station);
+                                (p, format!("push://{} → :{}{}", info.peer.ip(), cfg.push.port, cfg.push.mount))
+                            })
+                        }
+                        None => Err(anyhow::anyhow!("push source went away")),
+                    },
+                    "srt" => Ok((live.srt.take(), format!("srt://:{}", cfg.srt.port))),
+                    "file" => decode::open_file(&url, use_ffmpeg).map(|p| (p, url.clone())),
+                    _ => decode::open_stream(&url, use_ffmpeg).map(|p| (p, redact(&url))),
+                };
                 {
                     let mut s = st.lock();
                     s.source = kind.into();
-                    s.url = redact(&url);
+                    s.url = pipe.as_ref().map(|(_, u)| u.clone()).unwrap_or_else(|_| redact(&url));
                     s.connected = false;
                     s.target_ms = cfg.buffer_ms;
                     s.forced = forced.clone().unwrap_or_default();
                 }
-                tracing::info!(source = kind, url = %redact(&url), ffmpeg = use_ffmpeg, "opening input");
-                let pipe = if kind == "file" {
-                    decode::open_file(&url, use_ffmpeg)
-                } else {
-                    decode::open_stream(&url, use_ffmpeg)
-                };
+                tracing::info!(source = kind, url = %st.lock().url, ffmpeg = use_ffmpeg, "opening input");
                 let result = match pipe {
-                    Ok(p) => run_pipeline(
-                        p,
-                        kind,
-                        &cfg,
-                        &mut producer,
-                        &meta_tx,
-                        &st,
-                        &cfg_rx,
-                        &force_rx,
-                        kind != "primary" && forced.is_none(),
-                        &mut primary_retry,
-                    ),
+                    Ok((p, _)) => run_pipeline(p, kind, push_gen, &mut cfg, &mut producer, &meta_tx, &st, &cfg_rx, &force_rx, &mut forced, &live, &mut primary_retry),
                     Err(e) => Err(e),
                 };
+                if let Some(g) = push_gen {
+                    live.push.end(g);
+                }
                 match result {
-                    Ok(Next::Reconfigure(c)) => {
-                        cfg = c;
-                        idx = 0;
-                    }
-                    Ok(Next::RetryPrimary) => idx = 0,
-                    Ok(Next::Force(f)) => {
-                        forced = if f == "auto" { None } else { Some(f) };
+                    Ok(Next::Reconfigure) | Ok(Next::RetryPrimary) => idx = 0,
+                    Ok(Next::Force) => {
                         if forced.is_none() {
                             idx = 0;
                         }
@@ -204,6 +218,11 @@ pub fn start(
                         drop(s);
                         // A source picked by hand that fails: back to automatic failover.
                         forced = None;
+                        if kind == "push" || kind == "srt" {
+                            // A direct source that stops: fall back to the best remaining source.
+                            idx = 0;
+                            continue;
+                        }
                         idx += 1;
                         if idx >= sources.len() {
                             idx = 0;
@@ -217,31 +236,102 @@ pub fn start(
             }
         })
         .expect("spawn input thread");
+    // Mirror the receivers' status into the input status.
+    let st = status.clone();
+    std::thread::Builder::new()
+        .name("pilot-input-status".into())
+        .spawn(move || loop {
+            let p = push_srv.status.lock().clone();
+            let r = srt_srv.status.lock().clone();
+            {
+                let mut s = st.lock();
+                s.push = p;
+                s.srt = r;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        })
+        .expect("spawn input status thread");
     InputHandle { status, cfg_tx, force_tx }
 }
 
+/// The direct receivers (push and SRT).
+struct Live {
+    push: Arc<push::PushServer>,
+    srt: Arc<srt::SrtServer>,
+}
+
+impl Live {
+    fn set_config(&self, c: &InputConfig) {
+        self.push.set_config(&c.push);
+        self.srt.set_config(&c.srt);
+    }
+
+    fn enabled(&self, kind: &str, c: &InputConfig) -> bool {
+        match kind {
+            "push" => c.push.enabled,
+            "srt" => c.srt.enabled,
+            _ => false,
+        }
+    }
+
+    /// Sources in order of priority. Direct sources only appear while connected.
+    fn sources(&self, cfg: &InputConfig) -> Vec<(&'static str, String)> {
+        let mut v = Vec::new();
+        if cfg.push.enabled && self.push.pending() {
+            v.push(("push", String::new()));
+        }
+        if cfg.srt.enabled && self.srt.pending() {
+            v.push(("srt", String::new()));
+        }
+        for (k, u) in [("primary", &cfg.url), ("backup", &cfg.backup_url), ("file", &cfg.fallback_file)] {
+            if !u.trim().is_empty() {
+                v.push((k, u.clone()));
+            }
+        }
+        v
+    }
+
+    /// A direct source with a higher priority than `kind` is waiting.
+    fn better_waiting(&self, kind: &str, cfg: &InputConfig) -> bool {
+        let push = cfg.push.enabled && self.push.pending();
+        let srt = cfg.srt.enabled && self.srt.pending();
+        match kind {
+            "push" => false,
+            "srt" => push,
+            _ => push || srt,
+        }
+    }
+}
+
+/// Settings that need the current source to be reopened.
+fn source_changed(a: &InputConfig, b: &InputConfig) -> bool {
+    a.url != b.url || a.backup_url != b.backup_url || a.fallback_file != b.fallback_file || a.decoder != b.decoder || a.push != b.push || a.srt != b.srt
+}
+
 enum Next {
-    Reconfigure(InputConfig),
+    Reconfigure,
     RetryPrimary,
-    Force(String),
+    Force,
 }
 
 #[allow(clippy::too_many_arguments)]
 fn run_pipeline(
     pipe: Pipeline,
     kind: &str,
-    cfg: &InputConfig,
+    push_gen: Option<u64>,
+    cfg: &mut InputConfig,
     producer: &mut rtrb::Producer<f32>,
     meta_tx: &Sender<StreamMeta>,
     st: &Arc<Mutex<InputStatus>>,
     cfg_rx: &Receiver<InputConfig>,
     force_rx: &Receiver<String>,
-    on_fallback: bool,
+    forced: &mut Option<String>,
+    live: &Live,
     primary_retry: &mut Instant,
 ) -> anyhow::Result<Next> {
-    let timeout = Duration::from_secs_f32(cfg.failover_s);
+    let mut timeout = Duration::from_secs_f32(cfg.failover_s);
     let capacity = producer.buffer().capacity();
-    let target = (cfg.buffer_ms as usize * 48 * 2).min(capacity * 3 / 4);
+    let mut target = (cfg.buffer_ms as usize * 48 * 2).min(capacity * 3 / 4);
     let is_file = kind == "file";
     let mut rs: Option<(u32, Resampler)> = None;
     let mut rel = 1.0f64;
@@ -250,12 +340,42 @@ fn run_pipeline(
     let mut got_audio = false;
     loop {
         if let Ok(c) = cfg_rx.try_recv() {
-            return Ok(Next::Reconfigure(c));
+            live.set_config(&c);
+            let reopen = source_changed(cfg, &c);
+            *cfg = c;
+            if reopen {
+                return Ok(Next::Reconfigure);
+            }
+            // Timing and level changes apply without dropping the connection.
+            timeout = Duration::from_secs_f32(cfg.failover_s);
+            target = (cfg.buffer_ms as usize * 48 * 2).min(capacity * 3 / 4);
+            st.lock().target_ms = cfg.buffer_ms;
         }
         if let Ok(f) = force_rx.try_recv() {
-            return Ok(Next::Force(f));
+            let auto_here = f == "auto" && !live.better_waiting(kind, cfg) && matches!(kind, "push" | "srt" | "primary");
+            if f == kind || auto_here {
+                // Already on that source: keep the connection.
+                *forced = if f == "auto" { None } else { Some(f) };
+                st.lock().forced = forced.clone().unwrap_or_default();
+                continue;
+            }
+            *forced = if f == "auto" { None } else { Some(f) };
+            return Ok(Next::Force);
         }
-        if on_fallback && got_audio && Instant::now() > *primary_retry && kind != "primary" {
+        if forced.is_none() && live.better_waiting(kind, cfg) {
+            tracing::info!(from = kind, "direct source connected, switching");
+            return Ok(Next::RetryPrimary);
+        }
+        if let Some(g) = push_gen {
+            if live.push.closed(g) {
+                anyhow::bail!("push source disconnected");
+            }
+        }
+        if kind == "srt" && got_audio && !live.srt.alive() {
+            anyhow::bail!("SRT caller disconnected");
+        }
+        let on_fallback = forced.is_none() && matches!(kind, "backup" | "file");
+        if on_fallback && got_audio && Instant::now() > *primary_retry {
             // Periodically try to get back to the primary stream.
             *primary_retry = Instant::now() + Duration::from_secs(60);
             if decode::probe_url(&cfg.url) {
@@ -335,8 +455,8 @@ fn run_pipeline(
                     let fill = capacity - producer.slots();
                     if fill + 2 > ceiling {
                         std::thread::sleep(Duration::from_millis(5));
-                        if let Ok(c) = cfg_rx.try_recv() {
-                            return Ok(Next::Reconfigure(c));
+                        if !cfg_rx.is_empty() || !force_rx.is_empty() {
+                            break;
                         }
                         continue;
                     }

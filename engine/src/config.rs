@@ -65,6 +65,59 @@ pub struct InputConfig {
     pub gain_db: f32,
     /// Seconds without audio before switching to the next source.
     pub failover_s: f32,
+    /// Direct push from a playout system (Icecast source protocol).
+    pub push: PushConfig,
+    /// Direct SRT stream from a playout system (PILOT is the SRT listener).
+    pub srt: SrtConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct SrtConfig {
+    pub enabled: bool,
+    pub bind: String,
+    /// UDP port.
+    pub port: u16,
+    /// AES passphrase, 10–79 characters. Empty = no encryption (only on a trusted network).
+    pub passphrase: String,
+    /// SRT receive latency in milliseconds (≈ 4× the round-trip time on the internet).
+    pub latency_ms: u32,
+}
+
+impl Default for SrtConfig {
+    fn default() -> Self {
+        Self { enabled: false, bind: "0.0.0.0".into(), port: 9000, passphrase: String::new(), latency_ms: 500 }
+    }
+}
+
+/// PILOT acts as an Icecast server for one source: the playout system sends its
+/// stream straight to PILOT. A connected push source has priority over the streams.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct PushConfig {
+    pub enabled: bool,
+    /// Address to listen on, e.g. 0.0.0.0 or one LAN/VPN address.
+    pub bind: String,
+    pub port: u16,
+    /// Mount point the encoder sends to, e.g. /live.
+    pub mount: String,
+    /// User name (Icecast default "source").
+    pub user: String,
+    /// Source password. The receiver stays off while this is empty.
+    pub password: String,
+}
+
+impl Default for PushConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            bind: "0.0.0.0".into(),
+            port: 8010,
+            mount: "/live".into(),
+            user: "source".into(),
+            password: String::new(),
+        }
+    }
 }
 
 impl Default for InputConfig {
@@ -77,6 +130,8 @@ impl Default for InputConfig {
             buffer_ms: 1500,
             gain_db: 0.0,
             failover_s: 5.0,
+            push: PushConfig::default(),
+            srt: SrtConfig::default(),
         }
     }
 }
@@ -493,6 +548,31 @@ impl Config {
         i.buffer_ms = i.buffer_ms.clamp(300, 10_000);
         clampf(&mut i.gain_db, -24.0, 24.0);
         clampf(&mut i.failover_s, 1.0, 60.0);
+        if i.push.port < 1024 || i.push.port == 8080 {
+            i.push.port = 8010;
+        }
+        if !i.push.mount.starts_with('/') {
+            i.push.mount = format!("/{}", i.push.mount.trim_start_matches('/'));
+        }
+        if i.push.mount.len() < 2 {
+            i.push.mount = "/live".into();
+        }
+        if i.push.user.trim().is_empty() {
+            i.push.user = "source".into();
+        }
+        if i.push.bind.trim().parse::<std::net::IpAddr>().is_err() {
+            i.push.bind = "0.0.0.0".into();
+        }
+        if i.srt.port < 1024 {
+            i.srt.port = 9000;
+        }
+        if i.srt.bind.trim().parse::<std::net::IpAddr>().is_err() {
+            i.srt.bind = "0.0.0.0".into();
+        }
+        i.srt.latency_ms = i.srt.latency_ms.clamp(20, 8000);
+        if i.srt.passphrase.chars().count() > 79 {
+            i.srt.passphrase = i.srt.passphrase.chars().take(79).collect();
+        }
 
         let p = &mut self.processing;
         clampf(&mut p.agc.target_db, -40.0, -6.0);
