@@ -12,3 +12,4 @@ pub mod output;
 pub mod presets;
 pub mod rds;
 pub mod render;
+pub mod stereotool;

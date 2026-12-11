@@ -543,3 +543,14 @@ body::after{opacity:.6}
   .dash2 .colL,.dash2 .colR{display:contents}
   .o-lcd{order:1}.o-qa{order:2}.o-notices{order:3}.o-chain{order:4}.o-bridge{order:5}.o-spec{order:6}.o-loud{order:7}
 }
+/* Stereo Tool import */
+.stimport{flex:1 1 100%;margin-top:4px;padding:14px;border-radius:12px;border:1px solid rgba(92,225,255,.3);background:var(--well);display:flex;flex-direction:column;gap:10px}
+.stimport-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stimport .note{margin:0}
+.stimport .warnnote{color:var(--warn)}
+.stimport-map{max-height:240px;overflow:auto;padding-right:4px}
+.stimport-map .kv{font-size:11.5px}
+.stimport-save{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stimport-save .inp{flex:1 1 180px;width:auto}
+.linkbtn{background:none;border:0;padding:0;color:var(--ion);font:inherit;font-size:12px;cursor:pointer;align-self:flex-start}
+.linkbtn:hover{text-decoration:underline}

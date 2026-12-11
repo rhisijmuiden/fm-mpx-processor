@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { del, post } from "../api";
 import { Knob } from "../components/Knob";
+import { StImport } from "../components/StImport";
 import { ApplyBar, Panel, Seg, Tag, Toggle, ToggleLine, fmt } from "../components/ui";
 import { useMeters } from "../meters";
 import { usePresets } from "../presets";
@@ -227,6 +228,7 @@ function Sound({ draftProc, set, dirty }: { draftProc: Proc; set: (p: Proc) => v
           <button className="btn sm" disabled={!differs} title={!differs ? t("proc.ab_hint") : undefined} onClick={startAb}>{t("proc.compare")}</button>
           <button className="btn sm" aria-expanded={saveOpen} disabled={dirty} title={dirty ? t("proc.apply_first") : undefined}
             onClick={() => setSaveOpen(!saveOpen)}>{t("proc.save_as")}</button>
+          <StImport disabled={dirty} onSaved={presets.reload} apply={presets.apply} />
         </div>
       )}
       {saveOpen && (

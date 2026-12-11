@@ -24,6 +24,7 @@
   "error.invalid_json": "The request body is not valid JSON.",
   "error.invalid_config": "The configuration is invalid: {detail}",
   "error.not_found": "Not found.",
+  "error.not_stereotool": "This is not a Stereo Tool preset (.sts).",
   "error.unauthorized": "A valid API token is required.",
   "error.internal": "Internal error: {detail}",
   "notice.adjusted": "Some values were outside the allowed range and have been adjusted.",

@@ -358,6 +358,30 @@
       "Standard": "Balanced density for music radio",
       "Loud": "Dense and loud, still within limits",
       "Speech": "Clear speech, less low end"
+    },
+    "sti": {
+      "button": "Import Stereo Tool…",
+      "hint": "Load a Stereo Tool preset (.sts) as a starting point",
+      "reading": "Reading…",
+      "title": "Stereo Tool import",
+      "intro": "Translated to the PILOT chain. Check the values, then save it as a preset.",
+      "bands": "{{n}} bands → 5",
+      "skipped": "Not imported (no equivalent in PILOT):",
+      "show_details": "Show all {{n}} values",
+      "hide_details": "Hide values",
+      "cancel": "Cancel",
+      "save": "Save as preset",
+      "save_load": "Save and load",
+      "desc": "Imported from Stereo Tool {{version}}",
+      "too_big": "That file is too big for a Stereo Tool preset.",
+      "note": {
+        "approximation": "Stereo Tool works differently from PILOT, so this is an approximation: listen and fine-tune before you go on air.",
+        "bands_split": "The Stereo Tool multiband has fewer than 5 bands; the missing crossovers use PILOT defaults.",
+        "bands_merged": "The Stereo Tool multiband has more than 5 bands; the closest 4 crossovers were kept.",
+        "emphasis_kept": "The preset uses a different pre-emphasis; your own setting is kept.",
+        "no_agc": "The preset has no AGC section; PILOT defaults are used.",
+        "old_multiband": "The preset uses the old Stereo Tool multiband, which cannot be imported; the multiband is off."
+      }
     }
   },
   "stereo": {
@@ -483,6 +507,7 @@
       "preset_save": "preset saved",
       "preset_delete": "preset deleted",
       "preset_apply": "preset loaded",
+      "preset_import_stereotool": "Stereo Tool preset imported",
       "rds_radiotext": "RadioText sent",
       "engine_start": "engine started",
       "auth_setup": "administrator created",
