@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { del, post } from "../api";
 import { Knob } from "../components/Knob";
+import { ModulesPanel, modulesOn } from "../components/Modules";
 import { StImport } from "../components/StImport";
 import { ApplyBar, Panel, Seg, Tag, Toggle, ToggleLine, fmt } from "../components/ui";
 import { useMeters } from "../meters";
@@ -11,8 +12,8 @@ import { useApp, useDraft } from "../store";
 import type { Band, Config } from "../types";
 
 type Proc = Config["processing"];
-type Stage = "agc" | "multiband" | "emphasis" | "limiter" | "clipper" | "bypass";
-const STAGES: Stage[] = ["agc", "multiband", "emphasis", "limiter", "clipper", "bypass"];
+type Stage = "agc" | "multiband" | "modules" | "emphasis" | "limiter" | "clipper" | "bypass";
+const STAGES: Stage[] = ["agc", "multiband", "modules", "emphasis", "limiter", "clipper", "bypass"];
 
 const hz = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(f % 1000 ? 1 : 0)} kHz` : `${Math.round(f)} Hz`);
 const db = (v: number, d = 1) => `${fmt.signed(v, d)} dB`;
@@ -295,6 +296,7 @@ export function Processing() {
   const val: Record<Stage, { v: string; on: boolean }> = {
     agc: { v: m ? db(m.agc_gain_db) : "–", on: p.agc.enabled && !byp },
     multiband: { v: m ? `${maxGr.toFixed(1)} dB` : "–", on: p.multiband.enabled && !byp },
+    modules: { v: t("proc.modules_on", { n: modulesOn(p.modules) }), on: modulesOn(p.modules) > 0 && !byp },
     emphasis: { v: p.emphasis === "off" ? t("common.off") : p.emphasis.replace("us", " µs"), on: p.emphasis !== "off" },
     limiter: { v: m ? `${m.limiter_gr_db.toFixed(1)} dB` : "–", on: p.limiter.enabled && !byp },
     clipper: { v: m ? `${(m.clipper_activity * 100).toFixed(1)} %` : "–", on: p.clipper.enabled && !byp },
@@ -359,6 +361,10 @@ export function Processing() {
                 </div>
               </Panel>
             </>
+          )}
+
+          {stage === "modules" && (
+            <ModulesPanel mods={p.modules} set={(path, v) => s(`modules.${path}`, v)} meters={m?.modules} bypass={byp} />
           )}
 
           {stage === "agc" && (
