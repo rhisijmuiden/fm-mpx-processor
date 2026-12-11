@@ -66,6 +66,9 @@ outside their range are clamped and listed in `adjusted`. **Hard limits** cannot
 - `stereo`: `stereo`, `pilot_pct`, `pilot_phase_deg`.
 - `rds`: `enabled`, `injection_pct`, `pi`, `ps`, `rt`, `dynamic_rt`, `rt_template`
   (`{song}`, `{artist}`, `{title}`, `{station}`), `pty`, `tp`, `ta`, `ms`, `af_mhz`, `ct`,
+  `lps` (Long PS, max 32 bytes UTF-8, sent in group 15A; empty = off, v0.3.3),
+  `ps_scroll` (`enabled`, `text` max 128 chars with the same placeholders, `mode` `word`|`char`,
+  `step_ms` 500–20000, `hold_s` 0–600 = normal PS between runs; v0.3.3),
   `rds2` (`enabled`, `streams`, `injection_pct`).
 - `limits`: `max_deviation_khz`, `mpx_power_enabled`, `mpx_power_dbr`.
 - `outputs`: `micrompx` (ALSA loopback device, level, encoder status URL), `soundcard`
@@ -86,7 +89,7 @@ See `engine/src/config.rs` for every field, default and range.
   "deviation_khz": 71.8, "deviation_hold_khz": 74.6, "max_deviation_khz": 75,
   "mpx_power_dbr": 2.7, "mpx_power_limit_dbr": 3, "bs412_gain_db": -0.4,
   "composite_limiter_db": -0.1, "hard_clips": 0,
-  "pilot_khz": 6.75, "rds_khz": 3.0, "rds_ps": "PILOT   ", "rds_rt": "Artist - Title",
+  "pilot_khz": 6.75, "rds_khz": 3.0, "rds_ps": "PILOT   ", "rds_lps": "", "rds_rt": "Artist - Title",
   "dsp_load": 0.12
 }
 ```

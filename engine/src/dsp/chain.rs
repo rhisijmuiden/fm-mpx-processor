@@ -197,6 +197,14 @@ impl Chain {
         }
     }
 
+    /// Text for the scrolling PS (rendered from its template).
+    pub fn set_ps_scroll_text(&mut self, text: &str) {
+        self.rds.encoder.set_scroll_text(text);
+        for m in self.rds2.iter_mut() {
+            m.encoder.set_scroll_text(text);
+        }
+    }
+
     pub fn config(&self) -> &Config {
         &self.cfg
     }
@@ -360,6 +368,7 @@ impl Chain {
         m.mpx_power_limit_dbr = self.cfg.limits.mpx_power_dbr;
         if m.rds_ps.is_empty() || self.blocks % 70 == 0 {
             m.rds_ps = self.rds.encoder.ps();
+            m.rds_lps = self.rds.encoder.lps();
             m.rds_rt = self.rds.encoder.rt().to_string();
         }
     }

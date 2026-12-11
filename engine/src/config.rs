@@ -349,8 +349,42 @@ pub struct RdsConfig {
     pub af_mhz: Vec<f32>,
     /// Send clock time (group 4A) once per minute.
     pub ct: bool,
+    /// Long PS (group 15A): up to 32 bytes UTF-8. Empty = not sent.
+    pub lps: String,
+    /// Scrolling / paging PS. Officially discouraged; see the help text in the UI.
+    pub ps_scroll: PsScrollConfig,
     /// Additional RDS2 subcarriers (66.5 / 71.25 / 76 kHz). Experimental.
     pub rds2: Rds2Config,
+}
+
+/// How the scrolling PS moves through the text.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PsScrollMode {
+    /// Whole words in pages of up to 8 characters (most receivers show this cleanly).
+    #[default]
+    Word,
+    /// Shift the text one character per step (a true ticker; looks rough on many radios).
+    Char,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct PsScrollConfig {
+    pub enabled: bool,
+    /// Text to scroll, up to 128 characters. `{title}`, `{artist}`, `{song}`, `{station}`.
+    pub text: String,
+    pub mode: PsScrollMode,
+    /// Time per step in milliseconds.
+    pub step_ms: u32,
+    /// Show the normal PS for this many seconds between runs (0 = never).
+    pub hold_s: u32,
+}
+
+impl Default for PsScrollConfig {
+    fn default() -> Self {
+        Self { enabled: false, text: "{song}".into(), mode: PsScrollMode::Word, step_ms: 2500, hold_s: 10 }
+    }
 }
 
 impl Default for RdsConfig {
@@ -369,6 +403,8 @@ impl Default for RdsConfig {
             ms: true,
             af_mhz: vec![],
             ct: true,
+            lps: String::new(),
+            ps_scroll: PsScrollConfig::default(),
             rds2: Rds2Config::default(),
         }
     }
@@ -533,6 +569,18 @@ impl Default for StreamOutput {
 
 // ---------------------------------------------------------------- validation
 
+/// Cut a string to at most `max` UTF-8 bytes without splitting a character.
+pub fn truncate_utf8(s: &str, max: usize) -> String {
+    let mut end = 0;
+    for (i, c) in s.char_indices() {
+        if i + c.len_utf8() > max {
+            break;
+        }
+        end = i + c.len_utf8();
+    }
+    s[..end].to_string()
+}
+
 fn clampf(v: &mut f32, lo: f32, hi: f32) {
     if !v.is_finite() {
         *v = lo;
@@ -613,6 +661,10 @@ impl Config {
         r.pi = r.pi.trim().to_uppercase();
         r.ps = r.ps.chars().take(8).collect();
         r.rt = r.rt.chars().take(64).collect();
+        r.lps = truncate_utf8(&r.lps, 32);
+        r.ps_scroll.text = r.ps_scroll.text.chars().take(128).collect();
+        r.ps_scroll.step_ms = r.ps_scroll.step_ms.clamp(500, 20_000);
+        r.ps_scroll.hold_s = r.ps_scroll.hold_s.min(600);
         r.af_mhz.retain(|f| (87.6..=107.9).contains(f));
         r.af_mhz.truncate(25);
         r.rds2.streams = r.rds2.streams.clamp(1, 3);

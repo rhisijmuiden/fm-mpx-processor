@@ -46,6 +46,7 @@ pub struct Meters {
     pub max_deviation_khz: f32,
     pub mpx_power_limit_dbr: f32,
     pub rds_ps: String,
+    pub rds_lps: String,
     pub rds_rt: String,
     /// Processing load of the realtime thread (0–1).
     pub dsp_load: f32,
