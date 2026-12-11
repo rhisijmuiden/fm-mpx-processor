@@ -24,6 +24,7 @@
   "error.invalid_json": "De inhoud van het verzoek is geen geldige JSON.",
   "error.invalid_config": "De configuratie is ongeldig: {detail}",
   "error.not_found": "Niet gevonden.",
+  "error.not_stereotool": "Dit is geen Stereo Tool-preset (.sts).",
   "error.unauthorized": "Een geldige API-token is vereist.",
   "error.internal": "Interne fout: {detail}",
   "notice.adjusted": "Sommige waarden lagen buiten het toegestane bereik en zijn aangepast.",

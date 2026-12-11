@@ -358,6 +358,30 @@
       "Standard": "Gebalanceerd voor muziekradio",
       "Loud": "Dicht en luid, binnen de limieten",
       "Speech": "Heldere spraak, minder laag"
+    },
+    "sti": {
+      "button": "Stereo Tool importeren…",
+      "hint": "Laad een Stereo Tool-preset (.sts) als startpunt",
+      "reading": "Inlezen…",
+      "title": "Stereo Tool-import",
+      "intro": "Vertaald naar de PILOT-keten. Controleer de waarden en bewaar het daarna als preset.",
+      "bands": "{{n}} banden → 5",
+      "skipped": "Niet overgenomen (geen equivalent in PILOT):",
+      "show_details": "Toon alle {{n}} waarden",
+      "hide_details": "Verberg waarden",
+      "cancel": "Annuleren",
+      "save": "Opslaan als preset",
+      "save_load": "Opslaan en laden",
+      "desc": "Geïmporteerd uit Stereo Tool {{version}}",
+      "too_big": "Dat bestand is te groot voor een Stereo Tool-preset.",
+      "note": {
+        "approximation": "Stereo Tool werkt anders dan PILOT, dit is dus een benadering: luister en stel bij voordat je ermee de lucht in gaat.",
+        "bands_split": "De Stereo Tool-multiband heeft minder dan 5 banden; de ontbrekende crossovers krijgen de PILOT-standaard.",
+        "bands_merged": "De Stereo Tool-multiband heeft meer dan 5 banden; de 4 best passende crossovers zijn gebruikt.",
+        "emphasis_kept": "De preset gebruikt een andere pre-emphasis; je eigen instelling blijft staan.",
+        "no_agc": "De preset heeft geen AGC-sectie; de PILOT-standaard wordt gebruikt.",
+        "old_multiband": "De preset gebruikt de oude Stereo Tool-multiband, die niet te importeren is; de multiband staat uit."
+      }
     }
   },
   "stereo": {
@@ -483,6 +507,7 @@
       "preset_save": "preset opgeslagen",
       "preset_delete": "preset verwijderd",
       "preset_apply": "preset geladen",
+      "preset_import_stereotool": "Stereo Tool-preset geïmporteerd",
       "rds_radiotext": "RadioText verstuurd",
       "engine_start": "engine gestart",
       "auth_setup": "beheerder aangemaakt",

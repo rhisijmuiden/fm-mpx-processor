@@ -71,6 +71,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/rds/radiotext", post(set_radiotext))
         .route("/api/input/source", post(set_source))
         .route("/api/presets", get(list_presets).post(save_preset))
+        .route(
+            "/api/presets/import/stereotool",
+            post(import_stereotool).layer(axum::extract::DefaultBodyLimit::max(8 * 1024 * 1024)),
+        )
         .route("/api/presets/:name", get(get_preset).delete(delete_preset))
         .route("/api/presets/:name/apply", post(apply_preset))
         .route("/api/i18n/:lang", get(i18n_table))
@@ -365,6 +369,30 @@ async fn apply_preset(State(st): State<AppState>, h: HeaderMap, Path(name): Path
     merge_patch(&mut cur, &json!({ "processing": p }));
     let cfg: Config = serde_json::from_value(cur).map_err(|e| ApiError(StatusCode::BAD_REQUEST, e.to_string()))?;
     apply(&st, cfg, l, &format!("preset.apply {name}"))
+}
+
+#[derive(Deserialize, Default)]
+struct ImportQuery {
+    filename: Option<String>,
+}
+
+/// Convert a Stereo Tool preset (.sts, raw file as body) into a processing section.
+/// Nothing is saved or applied: the UI shows the result and saves it as a preset.
+async fn import_stereotool(
+    State(st): State<AppState>,
+    h: HeaderMap,
+    Query(q): Query<ImportQuery>,
+    body: axum::body::Bytes,
+) -> Result<Json<Value>, ApiError> {
+    let l = lang(&h, None);
+    if body.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, i18n::t(l, "error.not_stereotool")));
+    }
+    let emphasis = st.cfg.lock().processing.emphasis;
+    let im = crate::stereotool::convert(&body, q.filename.as_deref().unwrap_or(""), emphasis)
+        .map_err(|_| ApiError(StatusCode::UNPROCESSABLE_ENTITY, i18n::t(l, "error.not_stereotool")))?;
+    st.db.log("preset.import_stereotool", &im.name);
+    Ok(Json(json!(im)))
 }
 
 async fn i18n_table(Path(l): Path<String>) -> Json<Value> {

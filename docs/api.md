@@ -43,6 +43,7 @@ Passwords are stored as argon2id hashes, minimum 8 characters.
 | POST | `/api/presets` | `{"name","description","processing"?}` save (current processing if omitted) |
 | GET / DELETE | `/api/presets/{name}` | Read or remove a preset |
 | POST | `/api/presets/{name}/apply` | Load the preset's processing section |
+| POST | `/api/presets/import/stereotool?filename=` | Raw Stereo Tool `.sts` file as body (max 8 MB). Returns `{name, st_version, processing, mapped[], skipped[], notes[], st_bands}`; nothing is saved or applied. 422 when the file is not a Stereo Tool preset |
 | GET | `/api/i18n/{en\|nl}` | String table |
 | GET | `/api/log?limit=100` | Audit log (config changes, presets, RadioText) |
 
