@@ -63,7 +63,9 @@ outside their range are clamped and listed in `adjusted`. **Hard limits** cannot
   `GET /admin/metadata?mode=updinfo&mount=/<mount>&song=…` (Basic auth) or
   `GET /admin.cgi?mode=updinfo&pass=…&song=…`.
 - `processing`: `bypass`, `agc`, `multiband` (4 crossovers, 5 bands with threshold, ratio,
-  knee, attack, release, makeup, gain), `emphasis` (`50us`/`75us`/`off`), `limiter`, `clipper`.
+  knee, attack, release, makeup, gain), `emphasis` (`50us`/`75us`/`off`), `limiter`, `clipper`,
+  `modules` (17 extra modules, all `enabled: false` by default, v0.3.6; see
+  [processing-modules.md](processing-modules.md)).
 - `stereo`: `stereo`, `pilot_pct`, `pilot_phase_deg`.
 - `rds`: `enabled`, `injection_pct`, `pi`, `ps`, `rt`, `dynamic_rt`, `rt_template`
   (`{song}`, `{artist}`, `{title}`, `{station}`), `pty`, `tp`, `ta`, `ms`, `af_mhz`, `ct`,
@@ -87,6 +89,8 @@ See `engine/src/config.rs` for every field, default and range.
   "output_loudness": {...}, "output_peak_db": [...],
   "agc_gain_db": 2.0, "agc_gated": false, "band_gr_db": [1.2, 2.0, 2.4, 1.1, 0.4],
   "limiter_gr_db": 0.8, "clipper_activity": 0.02,
+  "modules": {"declip_per_s": 0, "pnr_db": 0, "gate_db": 0, "dynamics_db": 0, "post_agc_gr_db": 0,
+              "mb3_gr_db": [0, 0, 0, 0, 0, 0], "singleband_gr_db": 0, "width": 0.3, "hiss_db": 0, "bass_clip": 0},
   "deviation_khz": 71.8, "deviation_hold_khz": 74.6, "max_deviation_khz": 75,
   "mpx_power_dbr": 2.7, "mpx_power_limit_dbr": 3, "bs412_gain_db": -0.4,
   "composite_limiter_db": -0.1, "hard_clips": 0,

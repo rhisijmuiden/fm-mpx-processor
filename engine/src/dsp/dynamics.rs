@@ -14,7 +14,7 @@ pub fn lin_to_db(x: f32) -> f32 {
     20.0 * x.max(1e-9).log10()
 }
 
-fn coef_ms(ms: f32, fs: f32) -> f32 {
+pub(crate) fn coef_ms(ms: f32, fs: f32) -> f32 {
     1.0 - (-1.0 / (ms.max(0.01) * 0.001 * fs)).exp()
 }
 
@@ -83,29 +83,29 @@ impl Agc {
 
 // ------------------------------------------------------------------ multiband
 
-struct Band {
+pub(crate) struct Band {
     cfg: BandConfig,
     att: f32,
     rel: f32,
     env_db: f32,
-    gr_db: f32,
+    pub(crate) gr_db: f32,
 }
 
 impl Band {
-    fn new(fs: f32, cfg: &BandConfig) -> Self {
+    pub(crate) fn new(fs: f32, cfg: &BandConfig) -> Self {
         let mut b = Self { cfg: cfg.clone(), att: 0.0, rel: 0.0, env_db: -120.0, gr_db: 0.0 };
         b.set(fs, cfg);
         b
     }
 
-    fn set(&mut self, fs: f32, cfg: &BandConfig) {
+    pub(crate) fn set(&mut self, fs: f32, cfg: &BandConfig) {
         self.cfg = cfg.clone();
         self.att = coef_ms(cfg.attack_ms, fs);
         self.rel = coef_ms(cfg.release_ms, fs);
     }
 
     #[inline]
-    fn gain(&mut self, l: f32, r: f32) -> f32 {
+    pub(crate) fn gain(&mut self, l: f32, r: f32) -> f32 {
         let c = &self.cfg;
         let x = lin_to_db(l.abs().max(r.abs()));
         let k = if x > self.env_db { self.att } else { self.rel };

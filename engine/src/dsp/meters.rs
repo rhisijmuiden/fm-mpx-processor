@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+pub use super::modules::ModuleMeters;
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Loudness {
     /// Momentary loudness (400 ms), LUFS.
@@ -26,6 +28,8 @@ pub struct Meters {
     pub agc_gated: bool,
     /// Gain reduction per band, dB (positive = reduction).
     pub band_gr_db: [f32; 5],
+    /// Extra processing modules.
+    pub modules: ModuleMeters,
     pub limiter_gr_db: f32,
     /// Fraction of samples in the clipper's soft region (0–1).
     pub clipper_activity: f32,

@@ -43,6 +43,54 @@ impl Coefs {
         Self::norm(1.0 - alpha, -2.0 * c, 1.0 + alpha, 1.0 + alpha, -2.0 * c, 1.0 - alpha)
     }
 
+    /// Peaking EQ (RBJ cookbook).
+    pub fn peaking(fs: f32, f: f32, q: f32, gain_db: f32) -> Self {
+        let a = 10f64.powf(gain_db as f64 / 40.0);
+        let w = 2.0 * PI * f as f64 / fs as f64;
+        let (s, c) = w.sin_cos();
+        let alpha = s / (2.0 * q as f64);
+        Self::norm(1.0 + alpha * a, -2.0 * c, 1.0 - alpha * a, 1.0 + alpha / a, -2.0 * c, 1.0 - alpha / a)
+    }
+
+    /// Low shelf (RBJ cookbook), `q` as shelf slope Q (0.707 = Butterworth-like).
+    pub fn low_shelf(fs: f32, f: f32, q: f32, gain_db: f32) -> Self {
+        let a = 10f64.powf(gain_db as f64 / 40.0);
+        let w = 2.0 * PI * f as f64 / fs as f64;
+        let (s, c) = w.sin_cos();
+        let alpha = s / (2.0 * q as f64);
+        let k = 2.0 * a.sqrt() * alpha;
+        Self::norm(
+            a * ((a + 1.0) - (a - 1.0) * c + k),
+            2.0 * a * ((a - 1.0) - (a + 1.0) * c),
+            a * ((a + 1.0) - (a - 1.0) * c - k),
+            (a + 1.0) + (a - 1.0) * c + k,
+            -2.0 * ((a - 1.0) + (a + 1.0) * c),
+            (a + 1.0) + (a - 1.0) * c - k,
+        )
+    }
+
+    /// High shelf (RBJ cookbook).
+    pub fn high_shelf(fs: f32, f: f32, q: f32, gain_db: f32) -> Self {
+        let a = 10f64.powf(gain_db as f64 / 40.0);
+        let w = 2.0 * PI * f as f64 / fs as f64;
+        let (s, c) = w.sin_cos();
+        let alpha = s / (2.0 * q as f64);
+        let k = 2.0 * a.sqrt() * alpha;
+        Self::norm(
+            a * ((a + 1.0) + (a - 1.0) * c + k),
+            -2.0 * a * ((a - 1.0) + (a + 1.0) * c),
+            a * ((a + 1.0) + (a - 1.0) * c - k),
+            (a + 1.0) - (a - 1.0) * c + k,
+            2.0 * ((a - 1.0) - (a + 1.0) * c),
+            (a + 1.0) - (a - 1.0) * c - k,
+        )
+    }
+
+    /// Unity pass-through.
+    pub fn identity() -> Self {
+        Self { b0: 1.0, ..Default::default() }
+    }
+
     /// First-order section expressed as a biquad: H(s) = (s·tz + 1) / (s·tp + 1), bilinear.
     pub fn first_order_shelf(fs: f32, tz: f64, tp: f64) -> Self {
         let k = 2.0 * fs as f64;

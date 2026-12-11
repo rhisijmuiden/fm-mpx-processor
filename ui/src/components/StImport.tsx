@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, post } from "../api";
 import { useApp } from "../store";
 import type { Config } from "../types";
+import { MODULES } from "./Modules";
 import { Kv, Tag, fmt } from "./ui";
 
 interface Mapped { field: string; value: number; from: string }
@@ -97,6 +98,7 @@ export function StImport({ disabled, onSaved, apply }: {
             [t("proc.ratio"), p.multiband.enabled ? p.multiband.bands.map((b) => `${fmt.n(b.ratio, 1)}:1`).join(" / ") : "—"],
             [t("proc.st.limiter"), `${fmt.n(p.limiter.drive_db, 1)} dB drive`],
             [t("proc.st.clipper"), `${fmt.n(p.clipper.drive_db, 1)} dB drive`],
+            [t("proc.sti.modules"), MODULES.filter((d) => p.modules?.[d.id]?.enabled).map((d) => t(`proc.mod.${d.id}.name`)).join(", ") || t("proc.sti.none")],
           ]} />
           {res.notes.map((n) => <p key={n} className="note warnnote">{t(`proc.sti.note.${n}`)}</p>)}
           {res.skipped.length > 0 && (

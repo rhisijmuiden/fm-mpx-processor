@@ -111,7 +111,8 @@
       "bs412": "MPX",
       "safety": "MPX",
       "rds": "Data",
-      "outputs": "Uit"
+      "outputs": "Uit",
+      "modules": "Extra"
     },
     "n": {
       "input": "Invoer",
@@ -124,7 +125,8 @@
       "bs412": "BS.412",
       "safety": "Beveiliging",
       "rds": "RDS",
-      "outputs": "Uitgangen"
+      "outputs": "Uitgangen",
+      "modules": "Modules"
     },
     "pilot": "pilot",
     "clips": "{{n}} clips"
@@ -316,7 +318,8 @@
       "emphasis": "Pre-emfase",
       "limiter": "Limiter",
       "clipper": "Clipper",
-      "bypass": "Bypass"
+      "bypass": "Bypass",
+      "modules": "Modules"
     },
     "b": {
       "low": "Laag",
@@ -380,8 +383,173 @@
         "bands_merged": "De Stereo Tool-multiband heeft meer dan 5 banden; de 4 best passende crossovers zijn gebruikt.",
         "emphasis_kept": "De preset gebruikt een andere pre-emphasis; je eigen instelling blijft staan.",
         "no_agc": "De preset heeft geen AGC-sectie; de PILOT-standaard wordt gebruikt.",
-        "old_multiband": "De preset gebruikt de oude Stereo Tool-multiband, die niet te importeren is; de multiband staat uit."
+        "old_multiband": "De preset gebruikt de oude Stereo Tool-multiband, die niet te importeren is; de multiband staat uit.",
+        "phase_eq_curve": "De fase-equalizer van Stereo Tool is een getekende curve; die van PILOT staat aan met eigen secties. Stel ze op gehoor in.",
+        "eq_curve": "Deze preset gebruikt de getekende EQ-curve van Stereo Tool, die niet te vertalen is. Alleen de parametrische banden zijn overgenomen.",
+        "mb3_merged": "Multiband Compressor 3 had meer dan 6 banden; die zijn samengevoegd tot 6."
+      },
+      "modules": "Modules",
+      "none": "geen"
+    },
+    "modules": "Modules",
+    "modules_sub": "Extra bewerking, alles uit tot je een module aanzet",
+    "modules_on": "{{n}} aan",
+    "mg": {
+      "repair": "Herstel",
+      "tone": "Klank & fase",
+      "dynamics": "Dynamiek",
+      "bass": "Bas",
+      "stereo": "Stereo",
+      "output": "Uitgang",
+      "repair_help": "Maakt de ingang schoon vóór de AGC: herstelde pieken, minder ruis, minder codec-artefacten.",
+      "tone_help": "Fase en klank voor en na de AGC. De equalizer zit direct na de AGC.",
+      "dynamics_help": "Natural Dynamics werkt vóór de AGC, de post-AGC-compressor erna. Multiband 3 en de singleband-compressor komen na de hoofdmultiband.",
+      "bass_help": "True Bass na de AGC, de basclipper vlak voor de eindlimiter.",
+      "stereo_help": "Deze veranderen alleen L−R, dus een mono-radio hoort precies hetzelfde.",
+      "output_help": "Laatste filter vóór limiter, clipper en stereo-encoder. De piekbewaking daarna blijft intact."
+    },
+    "mod": {
+      "declipper": {
+        "name": "Declipper",
+        "desc": "Herstelt pieken die eerder zijn afgekapt",
+        "help": "Zoekt korte afgeplatte stukjes rond het piekniveau en vervangt ze door een vloeiende curve door de samples eromheen. Handig voor streams die al geclipt binnenkomen. Geeft 1,3 ms vertraging."
+      },
+      "pnr": {
+        "name": "PNR-ruisonderdrukking",
+        "desc": "Leert de ruisvloer en drukt die omlaag",
+        "help": "Werkt in 256 frequentiebanden: per band wordt een langzaam stijgende ruisvloer geleerd en alles wat daar dichtbij zit gaat omlaag, tot de ingestelde reductie. Geeft 10,7 ms vertraging (gedeeld met de delossifier)."
+      },
+      "delossifier": {
+        "name": "Delossifier",
+        "desc": "Verbergt MP3/AAC-artefacten in het hoog",
+        "help": "Vult de spectrale gaten die verliesgevende codecs boven de startfrequentie achterlaten en strijkt het 'zwiepen' van hoge tonen tussen frames glad."
+      },
+      "noise_gate": {
+        "name": "Noise gate",
+        "desc": "Zet achtergrondruis zachter in pauzes",
+        "help": "Onder de drempel gaat het geluid met het bereik omlaag (niet stil), na de houdtijd. Zo trekt de AGC in stiltes geen ruis omhoog."
+      },
+      "phase_eq": {
+        "name": "Fase-equalizer",
+        "desc": "Verschuift fase per frequentie, niveau blijft vlak",
+        "help": "Tot vier allpass-secties. Ze veranderen de timing van een frequentiegebied zonder het niveau te veranderen, bijvoorbeeld om de bas van een opname recht te zetten."
+      },
+      "phase_rotator": {
+        "name": "Fase-rotator",
+        "desc": "Maakt scheve stemmen symmetrisch",
+        "help": "Allpass-trappen rond één frequentie. Mannenstemmen hebben vaak scheve golfvormen; door de fase te draaien worden ze gelijkmatiger, zodat de limiter minder hoeft te doen voor dezelfde luidheid."
+      },
+      "natural_dynamics": {
+        "name": "Natural Dynamics",
+        "desc": "Geeft platgeslagen materiaal weer punch",
+        "help": "In drie banden worden aanslagen die boven het recente gemiddelde uitkomen kort versterkt, tot de maximale boost. Handig voor streams die vooraf al zwaar bewerkt zijn."
+      },
+      "post_agc": {
+        "name": "Post-AGC-compressor",
+        "desc": "Zachte breedband-compressor na de AGC",
+        "help": "Vlakt uit wat de trage AGC laat liggen, vóór de multiband. Meestal traag en met een lage ratio."
+      },
+      "equalizer": {
+        "name": "Equalizer",
+        "desc": "Acht parametrische banden met live curve",
+        "help": "Shelves, pieken en filters. Klik op een punt in de curve of op een nummer om een band te kiezen."
+      },
+      "true_bass": {
+        "name": "True Bass",
+        "desc": "Bas die je ook op kleine radio's hoort",
+        "help": "Voegt boventonen van de diepste bas toe, zodat het oor de grondtoon invult op radio's die hem niet kunnen weergeven. Kan ook wat subbas weghalen die deviatie kost maar nauwelijks hoorbaar is."
+      },
+      "mb3": {
+        "name": "Multiband 3",
+        "desc": "Tweede multiband met 2 tot 6 banden",
+        "help": "Een tweede multiband-compressor na de hoofdmultiband, met eigen crossovers. Handig voor een aparte, tragere of fijnere bandindeling."
+      },
+      "singleband": {
+        "name": "Singleband-compressor",
+        "desc": "Breedband-compressor na de multibands",
+        "help": "Lijmt de banden aan elkaar vóór de limiter. Drive bepaalt hoe hard hij wordt aangestuurd, output zet het niveau terug."
+      },
+      "stereo_delay": {
+        "name": "Stereo-delay",
+        "desc": "Breder stereobeeld voor smalle opnames",
+        "help": "Voegt een vertraagde, bandbegrensde kopie van het monosignaal toe aan L−R. Neemt vanzelf terug als het materiaal al breed is. Mono blijft onaangetast."
+      },
+      "lr_reverb": {
+        "name": "Stereo L−R-galm",
+        "desc": "Ruimte alleen in het stereosignaal",
+        "help": "Een kamergalm gevoed door het monosignaal en alleen toegevoegd aan L−R: meer ruimte in stereo, in mono verandert niets."
+      },
+      "fm_hiss": {
+        "name": "FM-ruis",
+        "desc": "Minder stereoruis bij zwakke ontvangst",
+        "help": "Verlaagt het hoog in L−R, want dat veroorzaakt stereoruis bij zwakke ontvangst. In dynamische stand alleen als dat hoog zacht is, zodat luid stereodetail blijft."
+      },
+      "bass_clipper": {
+        "name": "Basclipper",
+        "desc": "Clipt alleen de basband",
+        "help": "Zware kickdrums duwen de rest van de mix niet meer omlaag in de eindlimiter. De clipvervorming wordt gefilterd, zodat die in de bas blijft."
+      },
+      "output_filter": {
+        "name": "Uitgangsfilter",
+        "desc": "Hoog- en laagdoorlaat aan het eind",
+        "help": "Hoogdoorlaat haalt rommel weg die deviatie kost, laagdoorlaat kan de audioband smaller maken dan 15 kHz. Zet een filter helemaal naar het eind om het uit te zetten."
       }
+    },
+    "mp": {
+      "threshold": "Clipniveau",
+      "max_restore_db": "Max herstel",
+      "reduction_db": "Reductie",
+      "sensitivity_db": "Gevoeligheid",
+      "learn_s": "Leertijd",
+      "strength": "Sterkte",
+      "min_freq_hz": "Vanaf",
+      "smoothing": "Gladstrijken",
+      "threshold_db": "Drempel",
+      "range_db": "Bereik",
+      "attack_ms": "Attack",
+      "hold_ms": "Houdtijd",
+      "release_ms": "Release",
+      "freq_hz": "Frequentie",
+      "stages": "Trappen",
+      "max_db": "Max boost",
+      "speed_ms": "Venster",
+      "ratio": "Ratio",
+      "knee_db": "Knie",
+      "makeup_db": "Make-up",
+      "drive_db": "Drive",
+      "output_db": "Uitgang",
+      "amount_db": "Boventonen",
+      "sub_cut_db": "Subbas omlaag",
+      "harmonics_hz": "Vervorming-LPF",
+      "delay_ms": "Vertraging",
+      "amount": "Hoeveelheid",
+      "max_width": "Tot breedte",
+      "low_hz": "Vanaf",
+      "high_hz": "Tot",
+      "wet": "Niveau",
+      "room_size": "Ruimte",
+      "damping": "Demping",
+      "predelay_ms": "Voorvertraging",
+      "highpass_hz": "Hoogdoorlaat",
+      "lowpass_hz": "Laagdoorlaat",
+      "band": "Band",
+      "section": "Sectie",
+      "gain_db": "Versterking",
+      "nd_band0": "Laag",
+      "nd_band1": "Midden",
+      "nd_band2": "Hoog",
+      "xo1": "Laag / midden",
+      "xo2": "Midden / hoog",
+      "bands_used": "Banden",
+      "dynamic": "Dynamisch (alleen als het zacht is)",
+      "highpass_order": "Steilheid hoogdoorlaat"
+    },
+    "eqk": {
+      "low_shelf": "Low shelf",
+      "peak": "Piek",
+      "high_shelf": "High shelf",
+      "high_pass": "Hoogdoorlaat",
+      "low_pass": "Laagdoorlaat"
     }
   },
   "stereo": {

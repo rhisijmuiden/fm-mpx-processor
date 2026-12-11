@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useMeters } from "../meters";
 import { useApp } from "../store";
+import { modulesOn } from "./Modules";
 import { fmt } from "./ui";
 
 interface Node { id: string; name?: string; to: string; stage?: string; on: boolean; value: string; bar?: number; mpx?: boolean; state?: "ok" | "warn" | "crit" }
@@ -24,6 +25,7 @@ export function Chain() {
       bar: m ? gr(m.input_peak_db[0] + 60, 60) : 0 },
     { id: "agc", to: "/processing", stage: "agc", on: p.agc.enabled && !byp, value: m ? `${fmt.signed(m.agc_gain_db)} dB` : "–", bar: m ? gr(Math.abs(m.agc_gain_db), p.agc.max_gain_db || 12) : 0 },
     { id: "multiband", to: "/processing", stage: "multiband", on: p.multiband.enabled && !byp, value: m ? `${Math.max(...m.band_gr_db).toFixed(1)} dB` : "–", bar: m ? gr(Math.max(...m.band_gr_db), 12) : 0 },
+    { id: "modules", to: "/processing", stage: "modules", on: modulesOn(p.modules) > 0 && !byp, value: t("proc.modules_on", { n: modulesOn(p.modules) }) },
     { id: "emphasis", to: "/processing", stage: "emphasis", on: p.emphasis !== "off", value: p.emphasis === "off" ? t("common.off") : p.emphasis.replace("us", " µs") },
     { id: "limiter", to: "/processing", stage: "limiter", on: p.limiter.enabled && !byp, value: m ? `${m.limiter_gr_db.toFixed(1)} dB` : "–", bar: m ? gr(m.limiter_gr_db, 6) : 0 },
     { id: "clipper", to: "/processing", stage: "clipper", on: p.clipper.enabled && !byp, value: m ? `${(m.clipper_activity * 100).toFixed(1)} %` : "–", bar: m ? gr(m.clipper_activity, 0.2) : 0 },

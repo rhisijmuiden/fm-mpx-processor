@@ -7,6 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::modules_config::*;
+
 /// Absolute peak deviation that 100 % modulation represents.
 pub const MAX_DEVIATION_KHZ: f32 = 75.0;
 /// ITU-R BS.412 maximum MPX power.
@@ -148,6 +150,8 @@ pub struct ProcessingConfig {
     pub emphasis: Emphasis,
     pub limiter: LimiterConfig,
     pub clipper: ClipperConfig,
+    /// Extra modules (repair, tone, dynamics, bass, stereo, output). All off by default.
+    pub modules: ModulesConfig,
 }
 
 impl Default for ProcessingConfig {
@@ -159,6 +163,7 @@ impl Default for ProcessingConfig {
             emphasis: Emphasis::Us50,
             limiter: LimiterConfig::default(),
             clipper: ClipperConfig::default(),
+            modules: ModulesConfig::default(),
         }
     }
 }
@@ -648,6 +653,7 @@ impl Config {
         clampf(&mut p.limiter.release_ms, 5.0, 2000.0);
         clampf(&mut p.clipper.drive_db, -6.0, 9.0);
         clampf(&mut p.clipper.knee, 0.5, 1.0);
+        p.modules.sanitize();
 
         clampf(&mut self.stereo.pilot_pct, 6.0, 12.0);
         clampf(&mut self.stereo.pilot_phase_deg, -180.0, 180.0);

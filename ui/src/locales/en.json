@@ -111,7 +111,8 @@
       "bs412": "MPX",
       "safety": "MPX",
       "rds": "Data",
-      "outputs": "Out"
+      "outputs": "Out",
+      "modules": "Extra"
     },
     "n": {
       "input": "Input",
@@ -124,7 +125,8 @@
       "bs412": "BS.412",
       "safety": "Safety",
       "rds": "RDS",
-      "outputs": "Outputs"
+      "outputs": "Outputs",
+      "modules": "Modules"
     },
     "pilot": "pilot",
     "clips": "{{n}} clips"
@@ -316,7 +318,8 @@
       "emphasis": "Pre-emphasis",
       "limiter": "Limiter",
       "clipper": "Clipper",
-      "bypass": "Bypass"
+      "bypass": "Bypass",
+      "modules": "Modules"
     },
     "b": {
       "low": "Low",
@@ -380,8 +383,173 @@
         "bands_merged": "The Stereo Tool multiband has more than 5 bands; the closest 4 crossovers were kept.",
         "emphasis_kept": "The preset uses a different pre-emphasis; your own setting is kept.",
         "no_agc": "The preset has no AGC section; PILOT defaults are used.",
-        "old_multiband": "The preset uses the old Stereo Tool multiband, which cannot be imported; the multiband is off."
+        "old_multiband": "The preset uses the old Stereo Tool multiband, which cannot be imported; the multiband is off.",
+        "phase_eq_curve": "The Stereo Tool phase equalizer is a drawn curve; PILOT's phase equalizer is switched on with its own sections. Set them by ear.",
+        "eq_curve": "This preset uses Stereo Tool's drawn EQ curve, which cannot be translated. Only the parametric bands came across.",
+        "mb3_merged": "Multiband Compressor 3 had more than 6 bands; they were merged into 6."
+      },
+      "modules": "Modules",
+      "none": "none"
+    },
+    "modules": "Modules",
+    "modules_sub": "Extra processing, all off until you switch a module on",
+    "modules_on": "{{n}} on",
+    "mg": {
+      "repair": "Repair",
+      "tone": "Tone & phase",
+      "dynamics": "Dynamics",
+      "bass": "Bass",
+      "stereo": "Stereo",
+      "output": "Output",
+      "repair_help": "Cleans up the input before the AGC: rebuilt peaks, less noise, fewer codec artefacts.",
+      "tone_help": "Phase and tone before and after the AGC. The equalizer sits right after the AGC.",
+      "dynamics_help": "Natural dynamics works before the AGC, the post-AGC compressor after it. Multiband 3 and the singleband compressor follow the main multiband.",
+      "bass_help": "True Bass after the AGC, the bass clipper just before the final limiter.",
+      "stereo_help": "These only change L−R, so a mono radio hears exactly the same.",
+      "output_help": "Last filter before the limiter, clipper and stereo encoder. Peak control after it stays intact."
+    },
+    "mod": {
+      "declipper": {
+        "name": "Declipper",
+        "desc": "Rebuilds peaks that were clipped upstream",
+        "help": "Finds short flat-topped runs near the peak level and replaces them with a smooth curve through the samples around them. Useful for streams that were clipped before they reach you. Adds 1.3 ms delay."
+      },
+      "pnr": {
+        "name": "PNR noise reduction",
+        "desc": "Learns the noise floor and pulls it down",
+        "help": "Works in 256 frequency bins: a slowly rising noise floor is learned per bin and anything close to it is turned down, up to the reduction you set. Adds 10.7 ms delay (shared with the delossifier)."
+      },
+      "delossifier": {
+        "name": "Delossifier",
+        "desc": "Hides MP3/AAC artefacts in the highs",
+        "help": "Fills the spectral holes that lossy codecs leave above the start frequency and smooths the 'swirl' of high frequencies jumping from frame to frame."
+      },
+      "noise_gate": {
+        "name": "Noise gate",
+        "desc": "Turns background noise down in pauses",
+        "help": "Below the threshold the audio is lowered by the range (not muted), after the hold time. Keeps the AGC from pulling noise up in silences."
+      },
+      "phase_eq": {
+        "name": "Phase equalizer",
+        "desc": "Shifts phase per frequency, level stays flat",
+        "help": "Up to four allpass sections. They change the timing of a frequency range without changing its level, for example to line up the bass of a recording."
+      },
+      "phase_rotator": {
+        "name": "Phase rotator",
+        "desc": "Makes asymmetric voices symmetric",
+        "help": "Allpass stages around one frequency. Male voices often have lopsided waveforms; rotating the phase evens them out, so the limiter needs less gain reduction for the same loudness."
+      },
+      "natural_dynamics": {
+        "name": "Natural Dynamics",
+        "desc": "Gives back punch to squashed material",
+        "help": "In three bands, attacks that rise above the recent average are briefly turned up, up to the maximum boost. Handy for streams that were already processed hard upstream."
+      },
+      "post_agc": {
+        "name": "Post-AGC compressor",
+        "desc": "Gentle wideband compressor after the AGC",
+        "help": "Evens out what the slow AGC leaves, before the multiband. Usually slow and with a low ratio."
+      },
+      "equalizer": {
+        "name": "Equalizer",
+        "desc": "Eight parametric bands with live curve",
+        "help": "Shelves, peaks and filters. Click a point in the curve or a number to choose a band."
+      },
+      "true_bass": {
+        "name": "True Bass",
+        "desc": "Bass you hear on small radios",
+        "help": "Adds harmonics of the deepest bass, so the ear fills in the fundamental on radios that cannot reproduce it. Optionally takes away some sub-bass that costs deviation but is hardly heard."
+      },
+      "mb3": {
+        "name": "Multiband 3",
+        "desc": "Second multiband with 2 to 6 bands",
+        "help": "A second multiband compressor after the main one, with its own crossovers. Useful for a separate, slower or more detailed band layout."
+      },
+      "singleband": {
+        "name": "Singleband compressor",
+        "desc": "Wideband compressor after the multibands",
+        "help": "Glues the bands together before the limiter. Drive sets how hard it is hit, output brings the level back."
+      },
+      "stereo_delay": {
+        "name": "Stereo delay",
+        "desc": "Wider stereo for narrow recordings",
+        "help": "Adds a delayed, band-limited copy of the mono signal to L−R. Backs off by itself when the material is already wide. Mono stays untouched."
+      },
+      "lr_reverb": {
+        "name": "Stereo L−R reverb",
+        "desc": "Room sound in the stereo signal only",
+        "help": "A room reverb fed by the mono signal and added only to L−R: more space in stereo, nothing changes in mono."
+      },
+      "fm_hiss": {
+        "name": "FM hiss",
+        "desc": "Less stereo hiss on weak reception",
+        "help": "Lowers the L−R highs, which are what makes stereo hiss on weak reception. In dynamic mode only while those highs are quiet, so loud stereo detail stays."
+      },
+      "bass_clipper": {
+        "name": "Bass clipper",
+        "desc": "Clips only the bass band",
+        "help": "Heavy kick drums no longer push the rest of the mix down in the final limiter. The clipping distortion is filtered so it stays in the bass."
+      },
+      "output_filter": {
+        "name": "Output filter",
+        "desc": "High-pass and low-pass at the end",
+        "help": "High-pass removes rumble that costs deviation, low-pass can make the audio band narrower than 15 kHz. Set to the end of the travel to switch a filter off."
       }
+    },
+    "mp": {
+      "threshold": "Clip level",
+      "max_restore_db": "Max rebuild",
+      "reduction_db": "Reduction",
+      "sensitivity_db": "Sensitivity",
+      "learn_s": "Learn time",
+      "strength": "Strength",
+      "min_freq_hz": "From",
+      "smoothing": "Smoothing",
+      "threshold_db": "Threshold",
+      "range_db": "Range",
+      "attack_ms": "Attack",
+      "hold_ms": "Hold",
+      "release_ms": "Release",
+      "freq_hz": "Frequency",
+      "stages": "Stages",
+      "max_db": "Max boost",
+      "speed_ms": "Window",
+      "ratio": "Ratio",
+      "knee_db": "Knee",
+      "makeup_db": "Make-up",
+      "drive_db": "Drive",
+      "output_db": "Output",
+      "amount_db": "Harmonics",
+      "sub_cut_db": "Sub cut",
+      "harmonics_hz": "Distortion LPF",
+      "delay_ms": "Delay",
+      "amount": "Amount",
+      "max_width": "Up to width",
+      "low_hz": "From",
+      "high_hz": "To",
+      "wet": "Level",
+      "room_size": "Room size",
+      "damping": "Damping",
+      "predelay_ms": "Pre-delay",
+      "highpass_hz": "High-pass",
+      "lowpass_hz": "Low-pass",
+      "band": "Band",
+      "section": "Section",
+      "gain_db": "Gain",
+      "nd_band0": "Low",
+      "nd_band1": "Mid",
+      "nd_band2": "High",
+      "xo1": "Low / mid",
+      "xo2": "Mid / high",
+      "bands_used": "Bands",
+      "dynamic": "Dynamic (only when quiet)",
+      "highpass_order": "High-pass slope"
+    },
+    "eqk": {
+      "low_shelf": "Low shelf",
+      "peak": "Peak",
+      "high_shelf": "High shelf",
+      "high_pass": "High-pass",
+      "low_pass": "Low-pass"
     }
   },
   "stereo": {

@@ -1,18 +1,20 @@
 //! The complete signal chain, from 48 kHz stereo input to 192 kHz MPX.
 //!
 //! ```text
-//! 48 kHz:  trim → DC block → AGC → 5-band compressor
-//!          → 4× interpolation (20 kHz)
+//! 48 kHz:  trim → DC block → [repair modules] → AGC → [post-AGC modules]
+//!          → 5-band compressor → [post-multiband modules] → 4× interpolation (20 kHz)
 //! 192 kHz: pre-emphasis → look-ahead limiter → soft clipper → 15 kHz low-pass (≥ 60 dB at 19 kHz)
 //!          → M/S → stereo encoder → BS.412 → composite safety limiter → + pilot + RDS/RDS2
 //! ```
 //! A de-emphasised 48 kHz copy of the processed audio is tapped after the
 //! 15 kHz low-pass for the stream output, monitoring and the output loudness meter.
+//! The extra modules (all off by default) are described in `dsp::modules`.
 
 use super::biquad::{Biquad, Coefs, DcBlock};
 use super::dynamics::{db_to_lin, lin_to_db, Agc, Clipper, Multiband, PeakLimiter};
 use super::fir::{design_lowpass, kaiser_taps, Fir, Interpolator};
 use super::meters::{Loudness, Meters};
+use super::modules::Modules;
 use super::mpx::{MpxEncoder, MPX_RATE};
 use crate::config::{Config, MAX_DEVIATION_KHZ};
 use crate::rds::encoder::RdsEncoder;
@@ -32,6 +34,7 @@ pub struct Chain {
     dc: [DcBlock; 2],
     agc: Agc,
     mb: Multiband,
+    modules: Modules,
     up: [Interpolator; 2],
     pre: [Biquad; 2],
     emphasis: bool,
@@ -110,6 +113,7 @@ impl Chain {
             dc: [DcBlock::default(); 2],
             agc: Agc::new(AUDIO_RATE, &cfg.processing.agc),
             mb: Multiband::new(AUDIO_RATE, &cfg.processing.multiband),
+            modules: Modules::new(AUDIO_RATE, &cfg.processing.modules),
             up: [Interpolator::new(UP, &up_h), Interpolator::new(UP, &up_h)],
             pre,
             emphasis,
@@ -152,6 +156,9 @@ impl Chain {
         self.trim = db_to_lin(cfg.input.gain_db);
         self.agc.set_config(&p.agc);
         self.mb.set_config(&p.multiband);
+        if old.processing.modules != p.modules {
+            self.modules.set_config(&p.modules);
+        }
         if old.processing.emphasis != p.emphasis || !self.emphasis && p.emphasis.tau().is_some() {
             let (e, pre) = emphasis_filters(cfg);
             self.emphasis = e;
@@ -242,8 +249,11 @@ impl Chain {
             let _ = e.add_frames_f32(&self.interleave);
         }
         if !bypass {
+            self.modules.pre(&mut self.l48, &mut self.r48);
             self.agc.process(&mut self.l48, &mut self.r48);
+            self.modules.post_agc(&mut self.l48, &mut self.r48);
             self.mb.process(&mut self.l48, &mut self.r48);
+            self.modules.post_mb(&mut self.l48, &mut self.r48);
         }
         // ---- 4× up
         for i in 0..BLOCK {
@@ -354,6 +364,7 @@ impl Chain {
         m.agc_gain_db = self.agc.gain_db();
         m.agc_gated = self.agc.gated;
         m.band_gr_db = self.mb.gain_reduction_db();
+        m.modules = self.modules.meters();
         m.limiter_gr_db = -lin_to_db(self.limiter.take_min_gain());
         m.clipper_activity = self.clipper.take_activity();
         m.deviation_khz = dev;

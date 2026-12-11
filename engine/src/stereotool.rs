@@ -2,11 +2,12 @@
 //!
 //! A .sts file is an INI file with a few thousand keys. Stereo Tool's algorithms are
 //! not the same as ours, so this is a translation of the main controls (AGC, the
-//! advanced multiband, final limiter and clipper drive) into our chain, meant as a
+//! advanced multiband, final limiter and clipper drive, and the extra modules such as
+//! the declipper, equalizer, True Bass and bass clipper) into our chain, meant as a
 //! starting point. Everything else is reported as "not imported". The result is
 //! never applied here: the caller shows it, saves it as a preset and loads it.
 
-use crate::config::{BandConfig, Emphasis, ProcessingConfig};
+use crate::config::{BandConfig, EqKind, Emphasis, ProcessingConfig};
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -20,12 +21,9 @@ const DROP_86_DB: f32 = 17.0;
 
 /// Sections that hold processing we do not have. Only reported when switched on.
 const PROCESSING_SECTIONS: &[&str] = &[
-    "Absolute Highs", "BS412", "Bass Boost", "Bass Clipper", "Bassmathijzer", "Basstardizer",
-    "Declipper", "Delossifier", "Dequantizer", "Equalizer", "FM Hiss", "Low Level Boost",
-    "Natural Dynamics 2", "Noise Gate", "Phase Equalizer", "Phase Rotator", "Post Agc Compressor",
-    "Pre Compressor Bass", "Singleband Compressor", "Singleband Compressor 2", "Spectrum Bass Correction",
-    "Spectrum Correction", "Stereo Delay", "Stereo L-R Reverb", "True Bass", "Multiband Compressor 3",
-    "PNR", "Side Channels", "Output Filter",
+    "Absolute Highs", "BS412", "Bass Boost", "Bassmathijzer", "Basstardizer", "Dequantizer",
+    "Low Level Boost", "Pre Compressor Bass", "Singleband Compressor", "Spectrum Bass Correction",
+    "Spectrum Correction", "Side Channels",
 ];
 
 #[derive(Debug, Clone, Serialize)]
@@ -245,6 +243,8 @@ pub fn convert(bytes: &[u8], filename: &str, current_emphasis: Emphasis) -> Resu
         }
     }
 
+    map_modules(&mut r, &mut p, &mut notes);
+
     // Emphasis follows the station (50 µs in Europe), not the preset.
     if let Some(t) = r.num("FM Transmitter", "Pre-emphasis time") {
         let theirs = if t >= 70.0 { Emphasis::Us75 } else { Emphasis::Us50 };
@@ -276,6 +276,337 @@ pub fn convert(bytes: &[u8], filename: &str, current_emphasis: Emphasis) -> Resu
         .find_map(|s| ini.get(*s).and_then(|m| m.get("Software version")).cloned());
 
     Ok(Import { name, st_version, processing: p, mapped: r.mapped, skipped, notes, st_bands })
+}
+
+/// Map the Stereo Tool modules that PILOT has an own version of. A module is only
+/// switched on when it is switched on in the preset; its main controls are translated
+/// where the meaning is clear, the rest keeps our defaults.
+fn map_modules(r: &mut Reader, p: &mut ProcessingConfig, notes: &mut Vec<String>) {
+    let m = &mut p.modules;
+    macro_rules! on {
+        ($sec:expr, $field:expr, $target:expr) => {{
+            let on = r.on($sec, "Enabled") == Some(true);
+            if on {
+                $target = true;
+                r.note(format!("modules.{}.enabled", $field), 1.0, $sec, "Enabled");
+            }
+            on
+        }};
+    }
+
+    let s = "Declipper";
+    if on!(s, "declipper", m.declipper.enabled) {
+        if let Some(v) = r.num(s, "Definitely clipped if below (relative)").filter(|v| *v > 0.0) {
+            m.declipper.threshold = v.clamp(0.8, 0.999);
+            r.note("modules.declipper.threshold", m.declipper.threshold, s, "Definitely clipped if below (relative)");
+        }
+    }
+
+    let s = "PNR";
+    on!(s, "pnr", m.pnr.enabled);
+
+    let s = "Delossifier";
+    if on!(s, "delossifier", m.delossifier.enabled) {
+        if let Some(v) = r.num(s, "Spectral hole filler - Minimum frequency").filter(|v| *v > 0.0) {
+            m.delossifier.min_freq_hz = v.clamp(600.0, 12000.0);
+            r.note("modules.delossifier.min_freq_hz", m.delossifier.min_freq_hz, s, "Spectral hole filler - Minimum frequency");
+        }
+        if r.on(s, "Spectral hole filler - Enabled") == Some(false) {
+            m.delossifier.strength = 0.0;
+            r.note("modules.delossifier.strength", 0.0, s, "Spectral hole filler - Enabled");
+        }
+    }
+
+    let s = "Noise Gate";
+    on!(s, "noise_gate", m.noise_gate.enabled);
+
+    let s = "Phase Equalizer";
+    if on!(s, "phase_eq", m.phase_eq.enabled) {
+        notes.push("phase_eq_curve".into());
+    }
+
+    let s = "Phase Rotator";
+    if on!(s, "phase_rotator", m.phase_rotator.enabled) {
+        if let Some(v) = r.num(s, "Start frequency").filter(|v| *v > 0.0) {
+            m.phase_rotator.freq_hz = v.clamp(50.0, 1500.0);
+            r.note("modules.phase_rotator.freq_hz", m.phase_rotator.freq_hz, s, "Start frequency");
+        }
+        if let Some(v) = r.num(s, "Number of rotations").filter(|v| *v >= 1.0) {
+            m.phase_rotator.stages = (v as u8).clamp(1, 8);
+            r.note("modules.phase_rotator.stages", m.phase_rotator.stages as f32, s, "Number of rotations");
+        }
+    }
+
+    let s = "Natural Dynamics 2";
+    if on!(s, "natural_dynamics", m.natural_dynamics.enabled) {
+        if let Some(g) = r.num(s, "Global multiplier").filter(|v| *v >= 0.0) {
+            // Their global × band multiplier ≈ our amount (1 = full restoration).
+            let band = |k: usize, r: &Reader| r.num(s, &format!("Multiplier - band {k}")).unwrap_or(1.0);
+            let picks = [2usize, 5, 8];
+            for (i, k) in picks.iter().enumerate() {
+                m.natural_dynamics.amount[i] = (g * band(*k, r) * 2.0).clamp(0.0, 1.0);
+            }
+            for i in 0..3 {
+                r.note(format!("modules.natural_dynamics.amount.{i}"), m.natural_dynamics.amount[i], s, "Global multiplier");
+            }
+        }
+    }
+
+    let s = "Post Agc Compressor";
+    if on!(s, "post_agc", m.post_agc.enabled) {
+        let c = &mut m.post_agc;
+        if let Some(v) = r.num(s, "Relative threshold level").filter(|v| *v > 0.0) {
+            c.threshold_db = (-20.0 + db(v)).clamp(-50.0, 0.0);
+            r.note("modules.post_agc.threshold_db", c.threshold_db, s, "Relative threshold level");
+        }
+        if let Some(v) = r.num(s, "Ratio").filter(|v| *v > 0.0) {
+            c.ratio = v.clamp(1.0, 20.0);
+            r.note("modules.post_agc.ratio", c.ratio, s, "Ratio");
+        }
+        if let Some(v) = r.num(s, "Knee") {
+            c.knee_db = v.clamp(0.0, 24.0);
+            r.note("modules.post_agc.knee_db", c.knee_db, s, "Knee");
+        }
+        if let Some(v) = r.num(s, "Attack (time to drop 86% in ms)").filter(|v| *v > 0.0) {
+            c.attack_ms = (v / 2.0).clamp(0.1, 1000.0);
+            r.note("modules.post_agc.attack_ms", c.attack_ms, s, "Attack (time to drop 86% in ms)");
+        }
+        if let Some(v) = r.num(s, "Release (time to rise 10 dB in ms)").filter(|v| *v > 0.01) {
+            c.release_ms = release_ms(v).clamp(5.0, 5000.0);
+            r.note("modules.post_agc.release_ms", c.release_ms, s, "Release (time to rise 10 dB in ms)");
+        }
+    }
+
+    let s = "Equalizer";
+    if on!(s, "equalizer", m.equalizer.enabled) {
+        if r.on(s, "Use parametric equalizer") != Some(true) {
+            notes.push("eq_curve".into());
+        }
+        let b = &mut m.equalizer.bands;
+        let mut set = |idx: usize, kind: EqKind, f: Option<f32>, g: Option<f32>, q: Option<f32>, r: &mut Reader, keys: [String; 3]| {
+            let (Some(f), Some(g)) = (f, g) else { return };
+            if g.abs() < 0.05 || !(20.0..=20_000.0).contains(&f) {
+                return;
+            }
+            b[idx].enabled = true;
+            b[idx].kind = kind;
+            b[idx].freq_hz = f.min(15_000.0);
+            b[idx].gain_db = g.clamp(-18.0, 18.0);
+            b[idx].q = q.unwrap_or(1.0).clamp(0.1, 10.0);
+            r.note(format!("modules.equalizer.bands.{idx}.freq_hz"), b[idx].freq_hz, s, &keys[0]);
+            r.note(format!("modules.equalizer.bands.{idx}.gain_db"), b[idx].gain_db, s, &keys[1]);
+            r.note(format!("modules.equalizer.bands.{idx}.q"), b[idx].q, s, &keys[2]);
+        };
+        let k = |name: &str, i: &str| format!("Parametric equalizer {name}{i}");
+        for i in 1..=6usize {
+            let keys = [k("frequency ", &i.to_string()), k("gain ", &i.to_string()), k("Q ", &i.to_string())];
+            let (f, g, q) = (r.num(s, &keys[0]), r.num(s, &keys[1]), r.num(s, &keys[2]));
+            set(i, EqKind::Peak, f, g, q, r, keys);
+        }
+        let keys = [k("LF frequency", ""), k("LF gain", ""), k("LF Q", "")];
+        let (f, g, q) = (r.num(s, &keys[0]), r.num(s, &keys[1]), r.num(s, &keys[2]));
+        set(0, EqKind::LowShelf, f, g, q.map(|q| q.max(0.5)), r, keys);
+        let keys = [k("HF frequency", ""), k("HF gain", ""), k("HF Q", "")];
+        let (f, g, q) = (r.num(s, &keys[0]), r.num(s, &keys[1]), r.num(s, &keys[2]));
+        set(7, EqKind::HighShelf, f, g, q.map(|q| q.max(0.5)), r, keys);
+    }
+
+    let s = "True Bass";
+    if on!(s, "true_bass", m.true_bass.enabled) {
+        if let Some(v) = r.num(s, "Peak frequency 1").filter(|v| *v > 0.0) {
+            m.true_bass.freq_hz = v.clamp(40.0, 160.0);
+            r.note("modules.true_bass.freq_hz", m.true_bass.freq_hz, s, "Peak frequency 1");
+        }
+    }
+
+    let s = "Multiband Compressor 3";
+    if on!(s, "mb3", m.mb3.enabled) {
+        let n = r.num(s, "Number of bands").map(|v| v as usize).unwrap_or(4).clamp(2, 9);
+        let mut xo: Vec<f32> = (1..n).filter_map(|i| r.num(s, &format!("Center frequency band {i}"))).collect();
+        xo.retain(|f| (40.0..15_000.0).contains(f));
+        xo.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        if xo.len() > 5 {
+            notes.push("mb3_merged".into());
+            let picked: Vec<f32> = (0..5).map(|i| xo[(i * (xo.len() - 1)) / 4]).collect();
+            xo = picked;
+        }
+        if xo.is_empty() {
+            xo.push(800.0);
+        }
+        let used = xo.len() + 1;
+        m.mb3.bands_used = used as u8;
+        r.note("modules.mb3.bands_used", used as f32, s, "Number of bands");
+        let mut last = 40.0f32;
+        for (i, f) in xo.iter().enumerate() {
+            m.mb3.crossovers_hz[i] = f.max(last * 1.25).min(15_000.0);
+            last = m.mb3.crossovers_hz[i];
+            r.note(format!("modules.mb3.crossovers_hz.{i}"), m.mb3.crossovers_hz[i].round(), s, "Center frequency band *");
+        }
+        // Remaining (unused) crossovers stay ascending for sanitize.
+        for i in xo.len()..5 {
+            last = (last * 1.5).min(15_000.0);
+            m.mb3.crossovers_hz[i] = last;
+        }
+        let drive_db = r.num(s, "Drive").filter(|v| *v > 0.0).map(db).unwrap_or(0.0);
+        let all: Vec<f32> = {
+            let mut v: Vec<f32> = (1..n).filter_map(|i| r.num(s, &format!("Center frequency band {i}"))).collect();
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            v
+        };
+        let mut edges = vec![20.0f32];
+        edges.extend(all.iter().copied());
+        edges.push(20_000.0);
+        for bi in 0..used {
+            let lo = if bi == 0 { 20.0 } else { m.mb3.crossovers_hz[bi - 1] };
+            let hi = if bi == used - 1 { 20_000.0 } else { m.mb3.crossovers_hz[bi] };
+            let mid = (lo * hi).sqrt();
+            let k = (0..edges.len() - 1).find(|&j| mid >= edges[j] && mid < edges[j + 1]).unwrap_or(edges.len() - 2) + 1;
+            m.mb3.bands[bi] = map_band(r, s, k, drive_db, &format!("modules.mb3.bands.{bi}"));
+        }
+    }
+
+    let s = "Singleband Compressor 2";
+    if on!(s, "singleband", m.singleband.enabled) {
+        let c = &mut m.singleband;
+        if let Some(v) = r.num(s, "Singleband Drive").filter(|v| *v > 0.0) {
+            c.drive_db = db(v).clamp(-12.0, 12.0);
+            r.note("modules.singleband.drive_db", c.drive_db, s, "Singleband Drive");
+        }
+        if let Some(v) = r.num(s, "Threshold level").filter(|v| *v > 0.0) {
+            c.threshold_db = db(v / FULL).clamp(-50.0, 0.0);
+            r.note("modules.singleband.threshold_db", c.threshold_db, s, "Threshold level");
+        }
+        if let Some(v) = r.num(s, "Ratio").filter(|v| *v > 0.0) {
+            c.ratio = v.clamp(1.0, 20.0);
+            r.note("modules.singleband.ratio", c.ratio, s, "Ratio");
+        }
+        if let Some(v) = r.num(s, "Knee") {
+            c.knee_db = v.clamp(0.0, 24.0);
+            r.note("modules.singleband.knee_db", c.knee_db, s, "Knee");
+        }
+        if let Some(v) = r.num(s, "Attack (time to drop 86% in ms)").filter(|v| *v > 0.0) {
+            c.attack_ms = (v / 2.0).clamp(0.1, 1000.0);
+            r.note("modules.singleband.attack_ms", c.attack_ms, s, "Attack (time to drop 86% in ms)");
+        }
+        if let Some(v) = r.num(s, "Release (time to rise 10 dB in ms)").filter(|v| *v > 0.01) {
+            c.release_ms = release_ms(v).clamp(5.0, 5000.0);
+            r.note("modules.singleband.release_ms", c.release_ms, s, "Release (time to rise 10 dB in ms)");
+        }
+        if let Some(v) = r.num(s, "Output Level").filter(|v| *v > 0.0) {
+            c.output_db = db(v).clamp(-12.0, 12.0);
+            r.note("modules.singleband.output_db", c.output_db, s, "Output Level");
+        }
+    }
+
+    let s = "Stereo Delay";
+    if on!(s, "stereo_delay", m.stereo_delay.enabled) {
+        let w = &mut m.stereo_delay;
+        for (key, field, lo, hi) in [
+            ("Delay", "delay_ms", 1.0, 30.0),
+            ("Boost", "amount", 0.0, 1.0),
+            ("Do nothing if wider than", "max_width", 0.05, 1.0),
+            ("Highpass start frequency", "low_hz", 50.0, 2000.0),
+            ("Lowpass start frequency", "high_hz", 400.0, 15000.0),
+        ] {
+            if let Some(v) = r.num(s, key).filter(|v| *v > 0.0) {
+                let v = v.clamp(lo, hi);
+                match field {
+                    "delay_ms" => w.delay_ms = v,
+                    "amount" => w.amount = v,
+                    "max_width" => w.max_width = v,
+                    "low_hz" => w.low_hz = v,
+                    _ => w.high_hz = v,
+                }
+                r.note(format!("modules.stereo_delay.{field}"), v, s, key);
+            }
+        }
+    }
+
+    let s = "Stereo L-R Reverb";
+    if on!(s, "lr_reverb", m.lr_reverb.enabled) {
+        let v = &mut m.lr_reverb;
+        if let Some(x) = r.num(s, "Wet").filter(|v| *v >= 0.0) {
+            v.wet = x.clamp(0.0, 1.0);
+            r.note("modules.lr_reverb.wet", v.wet, s, "Wet");
+        }
+        if let Some(x) = r.num(s, "Room size X").filter(|v| *v > 0.0) {
+            // Room width in metres: 2 m → 0, 30 m → 1.
+            v.room_size = ((x - 2.0) / 28.0).clamp(0.0, 1.0);
+            r.note("modules.lr_reverb.room_size", v.room_size, s, "Room size X");
+        }
+        if let Some(x) = r.num(s, "Wall reflectiveness").filter(|v| *v >= 0.0) {
+            v.damping = (1.0 - x).clamp(0.0, 1.0);
+            r.note("modules.lr_reverb.damping", v.damping, s, "Wall reflectiveness");
+        }
+    }
+
+    let s = "FM Hiss";
+    on!(s, "fm_hiss", m.fm_hiss.enabled);
+
+    let s = "Bass Clipper";
+    if on!(s, "bass_clipper", m.bass_clipper.enabled) {
+        let b = &mut m.bass_clipper;
+        if let Some(v) = r.num(s, "Threshold").filter(|v| *v > 0.0) {
+            b.threshold_db = db(v).clamp(-18.0, 0.0);
+            r.note("modules.bass_clipper.threshold_db", b.threshold_db, s, "Threshold");
+        }
+        if let Some(v) = r.num(s, "Input lowpass frequency").filter(|v| *v > 0.0) {
+            b.freq_hz = v.clamp(50.0, 300.0);
+            r.note("modules.bass_clipper.freq_hz", b.freq_hz, s, "Input lowpass frequency");
+        }
+        if let Some(v) = r.num(s, "Output lowpass frequency").filter(|v| *v > 0.0) {
+            b.harmonics_hz = v.clamp(80.0, 1000.0);
+            r.note("modules.bass_clipper.harmonics_hz", b.harmonics_hz, s, "Output lowpass frequency");
+        }
+    }
+
+    let s = "Output Filter";
+    if on!(s, "output_filter", m.output_filter.enabled) {
+        let o = &mut m.output_filter;
+        if let Some(v) = r.num(s, "Highpass filter") {
+            o.highpass_hz = if v < 10.0 { 0.0 } else { v.min(200.0) };
+            r.note("modules.output_filter.highpass_hz", o.highpass_hz, s, "Highpass filter");
+        }
+        if let Some(v) = r.num(s, "Non-phase-linear highpass filter order") {
+            o.highpass_order = if v >= 3.0 { 4 } else { 2 };
+            r.note("modules.output_filter.highpass_order", o.highpass_order as f32, s, "Non-phase-linear highpass filter order");
+        }
+        if let Some(v) = r.num(s, "Lowpass filter").filter(|v| *v > 0.0) {
+            o.lowpass_hz = v.clamp(4000.0, 15000.0);
+            r.note("modules.output_filter.lowpass_hz", o.lowpass_hz, s, "Lowpass filter");
+        }
+    }
+}
+
+/// One band of a Stereo Tool multiband (`k` counts from 1) as our band settings.
+fn map_band(r: &mut Reader, s: &str, k: usize, drive_db: f32, field: &str) -> BandConfig {
+    let mut b = BandConfig::default();
+    let key = |name: &str| format!("{name} band {k}");
+    if let Some(t) = r.num(s, &key("Threshold level")).filter(|v| *v > 0.0) {
+        b.threshold_db = (OUR_DEFAULT_THR_DB + db(t / ST_DEFAULT_THR) - drive_db).clamp(-60.0, 0.0);
+        r.note(format!("{field}.threshold_db"), b.threshold_db, s, &key("Threshold level"));
+    }
+    if let Some(v) = r.num(s, &key("Ratio")).filter(|v| *v > 0.0) {
+        b.ratio = v.clamp(1.0, 20.0);
+        r.note(format!("{field}.ratio"), b.ratio, s, &key("Ratio"));
+    }
+    if let Some(v) = r.num(s, &key("Knee")) {
+        b.knee_db = v.clamp(0.0, 24.0);
+        r.note(format!("{field}.knee_db"), b.knee_db, s, &key("Knee"));
+    }
+    if let Some(v) = r.num(s, &key("Attack (time to drop 86% in ms)")).filter(|v| *v > 0.0) {
+        b.attack_ms = (v / 2.0).clamp(0.1, 500.0);
+        r.note(format!("{field}.attack_ms"), b.attack_ms, s, &key("Attack (time to drop 86% in ms)"));
+    }
+    if let Some(v) = r.num(s, &key("Release (time to rise 10 dB in ms)")).filter(|v| *v > 0.01) {
+        b.release_ms = release_ms(v).clamp(5.0, 5000.0);
+        r.note(format!("{field}.release_ms"), b.release_ms, s, &key("Release (time to rise 10 dB in ms)"));
+    }
+    if let Some(v) = r.num(s, &key("Output Level")).filter(|v| *v > 0.0) {
+        b.gain_db = db(v).clamp(-24.0, 12.0);
+        r.note(format!("{field}.gain_db"), b.gain_db, s, &key("Output Level"));
+    }
+    b
 }
 
 /// Choose our four crossovers from Stereo Tool's. With more than four we take the
@@ -363,7 +694,8 @@ Threshold level band 4=4096\r\nRatio band 4=3\r\n\
         assert_eq!(p.emphasis, Emphasis::Us50);
         assert!(im.notes.contains(&"emphasis_kept".to_string()));
         assert!(im.notes.contains(&"bands_split".to_string()));
-        assert_eq!(im.skipped, vec!["True Bass".to_string()]);
+        assert!(im.skipped.is_empty(), "{:?}", im.skipped);
+        assert!(p.modules.true_bass.enabled);
     }
 
     #[test]
@@ -398,5 +730,42 @@ Threshold level band 4=4096\r\nRatio band 4=3\r\n\
         b.push(0xe9);
         b.extend_from_slice(b"\n");
         assert_eq!(convert(&b, "a.sts", Emphasis::Us50).unwrap().name, "Café");
+    }
+
+    #[test]
+    fn maps_extra_modules() {
+        let text = "[Pre Compressor]\nEnabled=1\n\
+[Bass Clipper]\nEnabled=1\nThreshold=0.709999979\nInput lowpass frequency=70\nOutput lowpass frequency=125\n\
+[Phase Rotator]\nEnabled=1\nStart frequency=601\nNumber of rotations=4\n\
+[Output Filter]\nEnabled=1\nHighpass filter=28\nLowpass filter=17000\nNon-phase-linear highpass filter order=2\n\
+[Equalizer]\nEnabled=1\nUse parametric equalizer=1\nParametric equalizer frequency 1=3000\nParametric equalizer gain 1=2.5\nParametric equalizer Q 1=1.4\n\
+Parametric equalizer LF frequency=60\nParametric equalizer LF gain=-2\nParametric equalizer LF Q=0.5\n\
+[Multiband Compressor 3]\nEnabled=1\nNumber of bands=6\nDrive=1\nCenter frequency band 1=113\nCenter frequency band 2=500\n\
+Center frequency band 3=1800\nCenter frequency band 4=4478\nCenter frequency band 5=13729\nRatio band 2=2.5\n\
+[Singleband Compressor 2]\nEnabled=1\nThreshold level=12321.489257812\nRatio=1.351001978\nOutput Level=1.26\n\
+[Stereo Delay]\nEnabled=1\nDelay=7\nBoost=0.75\n\
+[Declipper]\nEnabled=0\n";
+        let im = convert(text.as_bytes(), "x.sts", Emphasis::Us50).unwrap();
+        let m = &im.processing.modules;
+        assert!(m.bass_clipper.enabled);
+        assert!((m.bass_clipper.threshold_db + 2.97).abs() < 0.05);
+        assert_eq!(m.bass_clipper.freq_hz, 70.0);
+        assert_eq!(m.bass_clipper.harmonics_hz, 125.0);
+        assert!(m.phase_rotator.enabled && m.phase_rotator.stages == 4 && m.phase_rotator.freq_hz == 601.0);
+        assert!(m.output_filter.enabled && m.output_filter.highpass_hz == 28.0 && m.output_filter.lowpass_hz == 15000.0);
+        assert!(m.equalizer.enabled && m.equalizer.bands[1].enabled && m.equalizer.bands[1].gain_db == 2.5);
+        assert_eq!(m.equalizer.bands[0].kind, EqKind::LowShelf);
+        assert!(m.equalizer.bands[0].enabled && m.equalizer.bands[0].gain_db == -2.0);
+        assert_eq!(m.equalizer.bands[2].gain_db, 0.0);
+        assert!(m.mb3.enabled);
+        assert_eq!(m.mb3.bands_used, 6);
+        assert_eq!(m.mb3.crossovers_hz, [113.0, 500.0, 1800.0, 4478.0, 13729.0]);
+        assert_eq!(m.mb3.bands[1].ratio, 2.5);
+        assert!(m.singleband.enabled && (m.singleband.threshold_db + 8.49).abs() < 0.05);
+        assert!(m.stereo_delay.enabled && m.stereo_delay.delay_ms == 7.0 && m.stereo_delay.amount == 0.75);
+        assert!(!m.declipper.enabled);
+        assert!(!m.true_bass.enabled);
+        let mut c = Config { processing: im.processing.clone(), ..Config::default() };
+        assert!(c.sanitize().is_empty(), "{:?}", c.sanitize());
     }
 }

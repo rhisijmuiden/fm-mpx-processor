@@ -554,3 +554,38 @@ body::after{opacity:.6}
 .stimport-save .inp{flex:1 1 180px;width:auto}
 .linkbtn{background:none;border:0;padding:0;color:var(--ion);font:inherit;font-size:12px;cursor:pointer;align-self:flex-start}
 .linkbtn:hover{text-decoration:underline}
+
+/* ---- extra processing modules */
+.modgroups{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.modgroups button{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;border:1px solid var(--line2);background:rgba(7,12,24,.55);color:var(--text2);font-weight:700;font-size:13px;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.modgroups button:hover{color:var(--text);border-color:var(--ion)}
+.modgroups button.on{color:#04101C;background:linear-gradient(135deg,var(--ion),var(--plasma));border-color:transparent}
+.modgroups i{font-style:normal;font-family:var(--fm);font-size:10.5px;min-width:18px;height:18px;display:inline-grid;place-items:center;border-radius:99px;background:rgba(61,255,176,.16);color:var(--ok)}
+.modgroups button.on i{background:rgba(4,16,28,.25);color:#04101C}
+.modlist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.modrow{border:1px solid var(--line);border-radius:14px;background:rgba(7,12,24,.55);transition:border-color .2s,box-shadow .2s}
+.modrow.on{border-color:rgba(92,225,255,.32);box-shadow:inset 3px 0 0 var(--ion)}
+.modrow.open{border-color:var(--line2);background:rgba(7,12,24,.75)}
+.modhead{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.modname{flex:1 1 auto;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.modname b{font-size:14.5px}
+.modname span{font-size:12.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.modname:hover b{color:var(--ion)}
+.modlive{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:84px}
+.modlive .mono{font-size:12px;color:var(--ion)}
+.modlive .bar{width:84px;height:4px;border-radius:2px;background:rgba(255,255,255,.06);overflow:hidden}
+.modlive .bar span{display:block;height:100%;background:linear-gradient(90deg,var(--ion),var(--plasma));transition:width .12s linear}
+.modbody{padding:2px 14px 16px;border-top:1px solid var(--line);animation:modin .18s var(--ease, ease-out)}
+.modbody .paramgrid{margin-top:12px}
+.modsub{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px}
+.seg button.dim{opacity:.45}
+.eqcurve{width:100%;height:auto;display:block;margin-top:12px}
+.mb3bars{display:flex;gap:6px;margin-top:12px}
+.mb3bars button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:10px;border:1px solid var(--line);background:rgba(7,12,24,.6);color:var(--text2);cursor:pointer}
+.mb3bars button.on{border-color:var(--ion);color:var(--text)}
+.mb3bars .lbl{font-family:var(--fm);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb3bars .gr{height:46px;border-radius:6px;background:rgba(255,255,255,.04);position:relative;overflow:hidden}
+.mb3bars .gr span{position:absolute;left:0;right:0;top:0;background:linear-gradient(180deg,var(--plasma),rgba(157,123,255,.3));transition:height .12s linear}
+@keyframes modin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (max-width:640px){.modname span{white-space:normal}.modlive{display:none}.mb3bars .lbl{display:none}}
+@media (prefers-reduced-motion:reduce){.modbody{animation:none}}

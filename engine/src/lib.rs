@@ -7,6 +7,7 @@ pub mod db;
 pub mod dsp;
 pub mod engine;
 pub mod i18n;
+pub mod modules_config;
 pub mod input;
 pub mod output;
 pub mod presets;
