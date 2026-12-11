@@ -1,0 +1,24 @@
+[Unit]
+Description=Thimeo MicroMPX encoder (MPX from PILOT via ALSA loopback to uMPX decoder)
+After=network-online.target sound.target pilot.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=micrompx
+Group=micrompx
+SupplementaryGroups=audio
+WorkingDirectory=/var/lib/micrompx
+# Settings and licence are stored in $HOME.
+Environment=HOME=/var/lib/micrompx
+Environment=MMPX_WEB_PORT=8571
+Environment=LD_PRELOAD=/opt/micrompx/portshim.so
+ExecStart=/opt/micrompx/MicroMPX_Encoder_x64
+Restart=always
+RestartSec=3
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+Nice=-10
+
+[Install]
+WantedBy=multi-user.target
