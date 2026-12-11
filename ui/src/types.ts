@@ -9,6 +9,8 @@ export interface Config {
   input: {
     url: string; backup_url: string; fallback_file: string;
     decoder: "auto" | "ffmpeg" | "native"; buffer_ms: number; gain_db: number; failover_s: number;
+    push: { enabled: boolean; bind: string; port: number; mount: string; user: string; password: string };
+    srt: { enabled: boolean; bind: string; port: number; passphrase: string; latency_ms: number };
   };
   processing: {
     bypass: boolean;
@@ -53,6 +55,8 @@ export interface InputStatus {
   source: string; url: string; connected: boolean; codec: string; decoder: string;
   sample_rate: number; channels: number; station: string; now_playing: string;
   buffer_ms: number; target_ms: number; drift_ppm: number; reconnects: number; last_error: string; forced: string;
+  push: { listening: boolean; endpoint: string; client: string; agent: string; error: string };
+  srt: { listening: boolean; endpoint: string; connected: boolean; encrypted: boolean; error: string };
 }
 
 export interface EngineStatus {

@@ -61,6 +61,23 @@ pub fn open_stream(url: &str, use_ffmpeg: bool) -> anyhow::Result<Pipeline> {
     }
 }
 
+/// Decode an already open byte stream (a push source).
+pub fn open_reader(reader: Box<dyn Read + Send + Sync>, codec: &str, station: &str, use_ffmpeg: bool) -> anyhow::Result<(Pipeline, Sender<Chunk>)> {
+    let (tx, rx) = bounded::<Chunk>(256);
+    let stop = Arc::new(AtomicBool::new(false));
+    let _ = tx.send(Chunk::Meta(StreamMeta { station: station.to_string(), title: String::new() }));
+    let meta_tx = tx.clone();
+    // The native decoder only reads MP3 and AAC.
+    let native_ok = codec == "mp3" || codec == "aac";
+    if use_ffmpeg || !native_ok {
+        let child = spawn_ffmpeg(reader, &["-i", "pipe:0"], codec.to_string(), tx, stop.clone())?;
+        Ok((Pipeline { rx, stop, child: Some(child) }, meta_tx))
+    } else {
+        spawn_native(reader, codec.to_string(), tx, stop.clone())?;
+        Ok((Pipeline { rx, stop, child: None }, meta_tx))
+    }
+}
+
 pub fn open_file(path: &str, use_ffmpeg: bool) -> anyhow::Result<Pipeline> {
     if !std::path::Path::new(path).exists() {
         anyhow::bail!("fallback file not found: {path}");
@@ -94,7 +111,7 @@ pub fn open_file(path: &str, use_ffmpeg: bool) -> anyhow::Result<Pipeline> {
     Ok(Pipeline { rx, stop, child: None })
 }
 
-fn ffmpeg_cmd(input_args: &[&str]) -> Command {
+pub(super) fn ffmpeg_cmd(input_args: &[&str]) -> Command {
     let mut c = Command::new("ffmpeg");
     c.args(["-hide_banner", "-loglevel", "error"]);
     if !input_args.contains(&"pipe:0") {
@@ -150,7 +167,7 @@ fn spawn_ffmpeg_file(path: &str, codec: String, tx: Sender<Chunk>, stop: Arc<Ato
     Ok(child)
 }
 
-fn spawn_pcm_reader(mut stdout: std::process::ChildStdout, tx: Sender<Chunk>, stop: Arc<AtomicBool>) -> anyhow::Result<()> {
+pub(super) fn spawn_pcm_reader(mut stdout: std::process::ChildStdout, tx: Sender<Chunk>, stop: Arc<AtomicBool>) -> anyhow::Result<()> {
     std::thread::Builder::new().name("pilot-decode".into()).spawn(move || {
         let mut buf = vec![0u8; 4800 * 8];
         let mut carry: Vec<u8> = Vec::new();
