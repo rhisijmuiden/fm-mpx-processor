@@ -128,6 +128,7 @@ fn run(
     let mut primed = false;
     let mut underruns = 0u64;
     let mut last_meta = StreamMeta::default();
+    chain.set_ps_scroll_text(&last_meta.render(&cfg.rds.ps_scroll.text));
     let mut busy = 0.0f64;
     let mut blocks = 0u64;
     {
@@ -149,6 +150,7 @@ fn run(
                         // Static text, or dynamic mode without a stream title yet.
                         chain.set_radiotext(&cfg.rds.rt);
                     }
+                    chain.set_ps_scroll_text(&last_meta.render(&cfg.rds.ps_scroll.text));
                     if outputs_changed {
                         drop(outputs);
                         outputs = Outputs::new(&cfg.outputs);
@@ -167,6 +169,7 @@ fn run(
                 }
             }
             if !m.title.is_empty() {
+                chain.set_ps_scroll_text(&m.render(&cfg.rds.ps_scroll.text));
                 last_meta = m;
             }
         }

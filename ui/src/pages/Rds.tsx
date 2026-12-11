@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { post } from "../api";
 import { RdsLcd } from "../components/meters";
-import { ApplyBar, Field, Panel, Select, Slider, Tag, TextInput, Toggle, ToggleLine } from "../components/ui";
+import { ApplyBar, Field, Panel, Seg, Select, Slider, Tag, TextInput, Toggle, ToggleLine } from "../components/ui";
 import { useMeters } from "../meters";
-import { PTY_RDS } from "../rdsdata";
+import { cutUtf8, PTY_RDS, scrollFrames, utf8Len } from "../rdsdata";
 import { useApp, useDraft } from "../store";
 
 export function Rds() {
@@ -35,23 +35,30 @@ export function Rds() {
   };
   const np = status?.input.now_playing ?? "";
   const [artist, title] = np.includes(" - ") ? np.split(" - ", 2) : ["", np];
-  const preview = r.rt_template.replace("{song}", np).replace("{artist}", artist).replace("{title}", title).replace("{station}", status?.input.station ?? "");
+  const fill = (tpl: string) => tpl.replace("{song}", np).replace("{artist}", artist).replace("{title}", title).replace("{station}", status?.input.station ?? "");
+  const preview = fill(r.rt_template);
+  const sc = r.ps_scroll;
+  const pages = scrollFrames(fill(sc.text), sc.mode);
 
   return (
     <>
       <Panel title={t("rds.receiver")} sub={t("rds.receiver_sub")} right={<>
         <Tag kind={r.enabled ? "ok" : ""}>{r.enabled ? "RDS" : t("common.off")}</Tag>{r.rds2.enabled && <Tag kind="plasma">RDS2</Tag>}
         <Toggle checked={r.enabled} onChange={s("enabled")} label="RDS" /></>}>
-        <RdsLcd ps={r.enabled ? (m?.rds_ps ?? r.ps) : ""} rt={r.enabled ? (m?.rds_rt ?? r.rt) : t("rds.disabled")}
+        <RdsLcd ps={r.enabled ? (m?.rds_ps ?? r.ps) : ""} lps={r.enabled ? (m?.rds_lps ?? r.lps) : ""} rt={r.enabled ? (m?.rds_rt ?? r.rt) : t("rds.disabled")}
           meta={[["PI", r.pi.toUpperCase()], ["PTY", `${r.pty} ${PTY_RDS[r.pty]}`], ["TP", r.tp ? t("common.on") : t("common.off")],
             ["TA", r.ta ? t("common.on") : t("common.off")], ["M/S", r.ms ? t("rds.music") : t("rds.speech")], ["AF", r.af_mhz.length ? r.af_mhz.map((f) => f.toFixed(1)).join(" ") : "–"]]} />
       </Panel>
 
       <div className="row c2">
+        <div className="stack">
         <Panel title={t("rds.identity")}>
           <div className="fgrid">
             <Field label="PS (8)" help={t("rds.ps_help")}>
               <TextInput value={r.ps} maxLength={8} onChange={s("ps")} style={{ letterSpacing: ".2em" }} />
+            </Field>
+            <Field full label={t("rds.lps")} help={`${t("rds.lps_bytes", { n: utf8Len(r.lps) })} · ${t("rds.lps_help")}`}>
+              <TextInput value={r.lps} onChange={(v) => d.set("rds.lps", cutUtf8(v, 32))} placeholder={r.ps} />
             </Field>
             <Field label="PI" help={piOk ? t("rds.pi_help") : <span className="err">{t("rds.pi_bad")}</span>}>
               <TextInput value={r.pi} maxLength={4} onChange={(v) => d.set("rds.pi", v.toUpperCase())} />
@@ -76,6 +83,29 @@ export function Rds() {
             <span className="help">{t("rds.af_help")}</span>
           </div>
         </Panel>
+
+        <Panel title={t("rds.ps_scroll")} right={<Tag kind={sc.enabled ? "warn" : ""}>{sc.enabled ? t("common.on") : t("common.off")}</Tag>}>
+          <ToggleLine title={t("rds.ps_scroll_on")} desc={t("rds.ps_scroll_desc")} checked={sc.enabled} onChange={s("ps_scroll.enabled")} />
+          <div className="warnbox" role="note">{t("rds.ps_scroll_warn")}</div>
+          <Field label={t("rds.ps_scroll_text")} help={`${[...sc.text].length}/128 · ${t("rds.ps_scroll_text_help")}`}>
+            <TextInput value={sc.text} maxLength={128} onChange={s("ps_scroll.text")} disabled={!sc.enabled} />
+          </Field>
+          <div className="fld" style={{ marginTop: 10 }}>
+            <label>{t("rds.ps_mode")}</label>
+            <Seg value={sc.mode} onChange={s("ps_scroll.mode")} options={[{ value: "word", label: t("rds.ps_mode_word") }, { value: "char", label: t("rds.ps_mode_char") }]} />
+            <span className="help">{t("rds.ps_mode_help")}</span>
+          </div>
+          <Slider wide label={t("rds.ps_step")} value={sc.step_ms / 1000} min={0.5} max={10} step={0.5} unit="s" onChange={(v) => d.set("rds.ps_scroll.step_ms", Math.round(v * 1000))} disabled={!sc.enabled} />
+          <Slider wide label={t("rds.ps_hold")} value={sc.hold_s} min={0} max={60} step={1} unit="s" onChange={s("ps_scroll.hold_s")} disabled={!sc.enabled} />
+          <p className="note" style={{ margin: "4px 0 0" }}>{t("rds.ps_hold_help")}</p>
+          {sc.enabled && pages.length > 0 && (
+            <div className="fld" style={{ marginTop: 10 }}>
+              <label>{t("rds.ps_pages")} ({pages.length})</label>
+              <div className="pspages">{pages.slice(0, 40).map((p, i) => <span key={i}>{p}</span>)}{pages.length > 40 && <span>…</span>}</div>
+            </div>
+          )}
+        </Panel>
+        </div>
 
         <div className="stack">
           <Panel title="RadioText" right={<Tag kind="ion">{r.dynamic_rt ? t("rds.dynamic") : t("rds.static")}</Tag>}>

@@ -207,7 +207,7 @@ async fn chain(State(st): State<AppState>, h: HeaderMap, Query(q): Query<LangQue
         stage("stereo", c.stereo.stereo, json!({ "pilot_khz": m.pilot_khz })),
         stage("bs412", c.limits.mpx_power_enabled, json!({ "power_dbr": m.mpx_power_dbr, "limit_dbr": c.limits.mpx_power_dbr, "gain_db": m.bs412_gain_db })),
         stage("safety", true, json!({ "deviation_khz": m.deviation_khz, "max_khz": c.limits.max_deviation_khz, "gain_db": m.composite_limiter_db })),
-        stage("rds", c.rds.enabled, json!({ "ps": m.rds_ps, "rt": m.rds_rt, "rds2": c.rds.rds2.enabled, "injection_khz": m.rds_khz })),
+        stage("rds", c.rds.enabled, json!({ "ps": m.rds_ps, "lps": m.rds_lps, "ps_scroll": c.rds.ps_scroll.enabled, "rt": m.rds_rt, "rds2": c.rds.rds2.enabled, "injection_khz": m.rds_khz })),
         stage("outputs", outs.iter().any(|o| o.enabled), json!(outs.iter().map(|o| json!({
             "id": o.name, "name": i18n::t(l, &format!("output.{}", o.name)), "enabled": o.enabled,
             "running": o.running, "role": o.role, "error": o.error })).collect::<Vec<_>>())),

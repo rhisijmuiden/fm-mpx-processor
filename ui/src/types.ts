@@ -24,6 +24,8 @@ export interface Config {
   rds: {
     enabled: boolean; injection_pct: number; pi: string; ps: string; rt: string; dynamic_rt: boolean;
     rt_template: string; pty: number; tp: boolean; ta: boolean; ms: boolean; af_mhz: number[]; ct: boolean;
+    lps: string;
+    ps_scroll: { enabled: boolean; text: string; mode: "word" | "char"; step_ms: number; hold_s: number };
     rds2: { enabled: boolean; streams: number; injection_pct: number };
   };
   limits: { max_deviation_khz: number; mpx_power_enabled: boolean; mpx_power_dbr: number };
@@ -48,7 +50,7 @@ export interface Meters {
   deviation_khz: number; deviation_hold_khz: number; mpx_power_dbr: number;
   bs412_gain_db: number; composite_limiter_db: number; hard_clips: number;
   pilot_khz: number; rds_khz: number; max_deviation_khz: number; mpx_power_limit_dbr: number;
-  rds_ps: string; rds_rt: string; dsp_load: number;
+  rds_ps: string; rds_lps: string; rds_rt: string; dsp_load: number;
 }
 
 export interface InputStatus {

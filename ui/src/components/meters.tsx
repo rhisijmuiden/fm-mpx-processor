@@ -181,10 +181,11 @@ export function LufsPlot({ tick, target, long }: { tick: number; target?: number
   return <canvas ref={ref} className="lufsplot" />;
 }
 
-export function RdsLcd({ ps, rt, meta }: { ps: string; rt: string; meta: [string, string][] }) {
+export function RdsLcd({ ps, lps, rt, meta }: { ps: string; lps?: string; rt: string; meta: [string, string][] }) {
   return (
     <div className="lcd">
       <div className="ps">{(ps || "").padEnd(8, " ").slice(0, 8)}</div>
+      {lps && <div className="lps" title="Long PS">{lps}</div>}
       <div className="rt">{rt || " "}</div>
       <div className="meta">{meta.map(([k, v]) => <span key={k}>{k} <b>{v}</b></span>)}</div>
     </div>
