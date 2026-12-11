@@ -112,7 +112,11 @@
       "safety": "MPX",
       "rds": "Data",
       "outputs": "Uit",
-      "modules": "Extra"
+      "modules": "Extra",
+      "module": "Module",
+      "tone": "Klank",
+      "bass": "Bas",
+      "output": "Uitgang"
     },
     "n": {
       "input": "Invoer",
@@ -129,7 +133,33 @@
       "modules": "Modules"
     },
     "pilot": "pilot",
-    "clips": "{{n}} clips"
+    "clips": "{{n}} clips",
+    "view": "Weergave keten",
+    "all": "Alles",
+    "active_only": "Alleen actief",
+    "modules_count": "{{n}} van {{total}} modules aan",
+    "eq_bands": "{{n}} banden",
+    "lane": {
+      "in": "Ingang",
+      "in_sub": "bron en herstel",
+      "dyn": "Dynamiek",
+      "dyn_sub": "niveau, klank, banden",
+      "peaks": "Stereo & pieken",
+      "peaks_sub": "breedte, bas, eindfilter",
+      "mpx": "MPX & uit",
+      "mpx_sub": "zender en data"
+    },
+    "g": {
+      "repair": "Herstel",
+      "phase": "Fase",
+      "stereo": "Stereo (alleen L−R)"
+    },
+    "leg": {
+      "core": "kernstap",
+      "on": "module aan",
+      "off": "module uit (klik = instellen)"
+    },
+    "eq_flat": "vlak"
   },
   "dash": {
     "chain": "Signaalketen",
@@ -442,12 +472,14 @@
       "natural_dynamics": {
         "name": "Natural Dynamics",
         "desc": "Geeft platgeslagen materiaal weer punch",
-        "help": "In drie banden worden aanslagen die boven het recente gemiddelde uitkomen kort versterkt, tot de maximale boost. Handig voor streams die vooraf al zwaar bewerkt zijn."
+        "help": "In drie banden worden aanslagen die boven het recente gemiddelde uitkomen kort versterkt, tot de maximale boost. Handig voor streams die vooraf al zwaar bewerkt zijn.",
+        "short": "Natural Dyn."
       },
       "post_agc": {
         "name": "Post-AGC-compressor",
         "desc": "Zachte breedband-compressor na de AGC",
-        "help": "Vlakt uit wat de trage AGC laat liggen, vóór de multiband. Meestal traag en met een lage ratio."
+        "help": "Vlakt uit wat de trage AGC laat liggen, vóór de multiband. Meestal traag en met een lage ratio.",
+        "short": "Post-AGC"
       },
       "equalizer": {
         "name": "Equalizer",
@@ -467,7 +499,8 @@
       "singleband": {
         "name": "Singleband-compressor",
         "desc": "Breedband-compressor na de multibands",
-        "help": "Lijmt de banden aan elkaar vóór de limiter. Drive bepaalt hoe hard hij wordt aangestuurd, output zet het niveau terug."
+        "help": "Lijmt de banden aan elkaar vóór de limiter. Drive bepaalt hoe hard hij wordt aangestuurd, output zet het niveau terug.",
+        "short": "Singleband"
       },
       "stereo_delay": {
         "name": "Stereo-delay",

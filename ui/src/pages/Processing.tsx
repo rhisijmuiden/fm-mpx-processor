@@ -364,7 +364,7 @@ export function Processing() {
           )}
 
           {stage === "modules" && (
-            <ModulesPanel mods={p.modules} set={(path, v) => s(`modules.${path}`, v)} meters={m?.modules} bypass={byp} />
+            <ModulesPanel key={params.get("m") ?? ""} mods={p.modules} set={(path, v) => s(`modules.${path}`, v)} meters={m?.modules} bypass={byp} initial={params.get("m")} />
           )}
 
           {stage === "agc" && (
