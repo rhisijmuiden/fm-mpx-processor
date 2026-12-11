@@ -76,7 +76,7 @@ export function Outputs() {
         <OutCard icon="micrompx" title="MicroMPX" desc={t("out.micrompx_desc")} enabled={o.micrompx.enabled} onToggle={s("micrompx.enabled")} s={st("micrompx")}>
           <div className="fgrid">
             <Field label={t("out.device")} help={t("out.micrompx_device_help")}><DeviceInput id="dev-m" value={o.micrompx.device} onChange={s("micrompx.device")} list={devices} /></Field>
-            <Field label={t("out.encoder_url")} help={t("out.encoder_url_help")}><TextInput value={o.micrompx.encoder_status_url} onChange={s("micrompx.encoder_status_url")} placeholder="http://127.0.0.1:8080" /></Field>
+            <Field label={t("out.encoder_url")} help={t("out.encoder_url_help")}><TextInput value={o.micrompx.encoder_status_url} onChange={s("micrompx.encoder_status_url")} placeholder="http://127.0.0.1:8571" /></Field>
           </div>
           <Slider wide label={t("out.level")} value={o.micrompx.level_db} min={-40} max={0} step={0.1} unit="dB" onChange={s("micrompx.level_db")} />
         </OutCard>

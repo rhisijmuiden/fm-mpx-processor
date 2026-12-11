@@ -55,7 +55,7 @@ Icecast (MP3/AAC/HE-AAC) ─▶ decoder ─▶ resampler 48 kHz + driftcorrectie
 
 | Uitgang | Werking |
 |---|---|
-| **MicroMPX** | MPX op 192 kHz naar de ALSA-loopback (`hw:Loopback,0,0`). De officiële Thimeo-encoder leest de andere kant (`hw:Loopback,1,0`) en stuurt UDP naar de uMPX. Deze uitgang is de **masterklok**. Optioneel pollt PILOT de webinterface van de encoder. |
+| **MicroMPX** | MPX op 192 kHz naar de ALSA-loopback (`hw:Loopback,0,0`). De officiële Thimeo-encoder leest de andere kant (`hw:Loopback,1,0`) en stuurt UDP naar de uMPX. Deze uitgang is de **masterklok**. Optioneel pollt PILOT de webinterface van de encoder (`http://127.0.0.1:8571/`). Installatie: `deploy/micrompx/install.sh` (encoder als dienst `micrompx-encoder`, webinterface op poort 8571 omdat PILOT 8080 gebruikt). |
 | **Geluidskaart** | `mpx`: composiet op 192 kHz (DC-gekoppelde MPX-kaart). `audio`: bewerkte L/R op 48 kHz (monitoring). |
 | **SDR** | FM-gemoduleerde I/Q (cs8/cs16/cf32) via stdin naar bijv. `hackrf_transfer`. Alleen voor tests op een dummy load: uitzenden vereist een vergunning. |
 | **Stream** | Bewerkte audio (de-emphasis toegepast) via ffmpeg naar een Icecast-mount, MP3 of AAC. |

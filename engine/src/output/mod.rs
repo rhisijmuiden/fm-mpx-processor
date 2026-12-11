@@ -283,10 +283,7 @@ fn spawn_encoder_poll(url: String, st: SharedStatus, stop: Arc<AtomicBool>) {
         let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(3)).build();
         while !stop.load(Ordering::SeqCst) {
             let detail = match agent.get(&url).call() {
-                Ok(r) => {
-                    let body = r.into_string().unwrap_or_default();
-                    format!("encoder reachable: {}", body.chars().take(200).collect::<String>())
-                }
+                Ok(r) => format!("encoder reachable (HTTP {})", r.status()),
                 Err(e) => format!("encoder unreachable: {e}"),
             };
             st.lock().detail = detail;
