@@ -35,6 +35,10 @@ export interface Config {
     soundcard: { enabled: boolean; device: string; mode: "mpx" | "audio"; level_db: number };
     sdr: { enabled: boolean; upsample: number; format: "cs8" | "cs16" | "cf32"; command: string };
     stream: { enabled: boolean; url: string; codec: "mp3" | "aac"; bitrate_kbps: number };
+    aes67: {
+      enabled: boolean; dest: string; port: number; ttl: number; ptime_us: 125 | 250 | 1000 | 2000; bits: 16 | 24;
+      payload_type: number; interface_ip: string; sap: boolean; session_name: string; dscp: number; level_db: number;
+    };
   };
 }
 

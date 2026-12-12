@@ -5,6 +5,7 @@
 
 #[cfg(feature = "alsa-out")]
 pub mod alsa_out;
+pub mod aes67;
 pub mod sdr;
 pub mod stream;
 
@@ -156,6 +157,15 @@ impl Outputs {
             let (p, c) = rtrb::RingBuffer::<f32>::new(BLOCK * 2 * 400);
             stream::spawn(cfg.stream.clone(), c, st_status.clone(), stop.clone());
             secondaries.push(Secondary { producer: p, kind: SecondaryKind::Audio, status: st_status, gain: 1.0 });
+        }
+
+        let ae = &cfg.aes67;
+        let ae_status = status("aes67", ae.enabled, &format!("{}:{}", ae.dest, ae.port));
+        statuses.push(ae_status.clone());
+        if ae.enabled {
+            let (p, c) = rtrb::RingBuffer::<f32>::new(MPX_BLOCK * 200);
+            aes67::spawn(ae.clone(), c, ae_status.clone(), stop.clone());
+            secondaries.push(Secondary { producer: p, kind: SecondaryKind::Mpx, status: ae_status, gain: db_to_lin(ae.level_db) });
         }
 
         let mut o = Self {

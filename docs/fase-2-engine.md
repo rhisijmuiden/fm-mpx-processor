@@ -97,3 +97,20 @@ Let op: de Debian-**cloud**kernel heeft geen geluidsmodules; installeer `linux-i
 - Kalibratie van het MPX-niveau met de DB45 (uitgangsniveau per uitgang instelbaar).
 - Login en HTTPS komen met de webinterface (fase 3); tot dan kan `PILOT_API_TOKEN` de
   schrijfacties afschermen.
+
+## MPX over IP (AES67/RTP), v0.3.8
+
+Extra secondary output (`outputs.aes67`, `engine/src/output/aes67.rs`). Sends the 192 kHz
+composite uncompressed as RTP: L24 (or L16) big-endian, mono, packet time 125 µs–2 ms
+(1 ms = 192 samples, ≈ 5.1 Mbit/s with headers). Multicast or unicast, DSCP 46 by default.
+
+- SAP announcements every 30 s to 239.255.255.255:9875 (deletion on stop), so receivers
+  that browse SAP find "PILOT MPX". The same SDP is at `GET /api/outputs/aes67.sdp`.
+- The engine is the media clock: packets leave as soon as the engine produced them, smoothed
+  to one per packet time, so the stream never drifts against the MPX. RTP timestamps start
+  from the system clock (`a=mediaclk:direct=0`, `a=ts-refclk:local`).
+- No PTP grandmaster/slave is built in. Strict AES67 receivers must run free-running /
+  asynchronous; with ptp4l + phc2sys disciplining the system clock the timestamps line up.
+- The Phantomtronics uMPX decoder does not accept this; it needs the MicroMPX output.
+
+Tested locally: ffmpeg receives the SDP and records 192 kHz mono with the 19 kHz pilot.
