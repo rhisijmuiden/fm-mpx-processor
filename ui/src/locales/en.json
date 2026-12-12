@@ -112,7 +112,11 @@
       "safety": "MPX",
       "rds": "Data",
       "outputs": "Out",
-      "modules": "Extra"
+      "modules": "Extra",
+      "module": "Module",
+      "tone": "Tone",
+      "bass": "Bass",
+      "output": "Output"
     },
     "n": {
       "input": "Input",
@@ -129,7 +133,33 @@
       "modules": "Modules"
     },
     "pilot": "pilot",
-    "clips": "{{n}} clips"
+    "clips": "{{n}} clips",
+    "view": "Chain view",
+    "all": "All",
+    "active_only": "Active only",
+    "modules_count": "{{n}} of {{total}} modules on",
+    "eq_bands": "{{n}} bands",
+    "lane": {
+      "in": "Input",
+      "in_sub": "source and repair",
+      "dyn": "Dynamics",
+      "dyn_sub": "level, tone, bands",
+      "peaks": "Stereo & peaks",
+      "peaks_sub": "width, bass, final filter",
+      "mpx": "MPX & out",
+      "mpx_sub": "transmitter and data"
+    },
+    "g": {
+      "repair": "Repair",
+      "phase": "Phase",
+      "stereo": "Stereo (L−R only)"
+    },
+    "leg": {
+      "core": "core stage",
+      "on": "module on",
+      "off": "module off (click to set up)"
+    },
+    "eq_flat": "flat"
   },
   "dash": {
     "chain": "Signal chain",
@@ -442,12 +472,14 @@
       "natural_dynamics": {
         "name": "Natural Dynamics",
         "desc": "Gives back punch to squashed material",
-        "help": "In three bands, attacks that rise above the recent average are briefly turned up, up to the maximum boost. Handy for streams that were already processed hard upstream."
+        "help": "In three bands, attacks that rise above the recent average are briefly turned up, up to the maximum boost. Handy for streams that were already processed hard upstream.",
+        "short": "Natural Dyn."
       },
       "post_agc": {
         "name": "Post-AGC compressor",
         "desc": "Gentle wideband compressor after the AGC",
-        "help": "Evens out what the slow AGC leaves, before the multiband. Usually slow and with a low ratio."
+        "help": "Evens out what the slow AGC leaves, before the multiband. Usually slow and with a low ratio.",
+        "short": "Post-AGC"
       },
       "equalizer": {
         "name": "Equalizer",
@@ -467,7 +499,8 @@
       "singleband": {
         "name": "Singleband compressor",
         "desc": "Wideband compressor after the multibands",
-        "help": "Glues the bands together before the limiter. Drive sets how hard it is hit, output brings the level back."
+        "help": "Glues the bands together before the limiter. Drive sets how hard it is hit, output brings the level back.",
+        "short": "Singleband"
       },
       "stereo_delay": {
         "name": "Stereo delay",

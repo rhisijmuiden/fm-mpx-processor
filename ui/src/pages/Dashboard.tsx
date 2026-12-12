@@ -15,13 +15,25 @@ import { useApp } from "../store";
 function MeterBridge() {
   const { t } = useTranslation();
   const m = useMeters();
+  const { config } = useApp();
+  const mods = config?.processing.modules;
+  const mm = m?.modules;
+  const on = (id: keyof NonNullable<typeof mods>) => !!mods?.[id].enabled;
   const lvl = (db: number | undefined) => Math.max(0, Math.min(100, (((db ?? -99) + 60) / 60) * 100));
   const red = (db: number | undefined, max = 12) => Math.max(0, Math.min(100, ((db ?? 0) / max) * 100));
-  const cols: { k: string; kind: "l" | "r" | "gr"; h: number; title: string }[] = [
+  type Col = { k: string; kind: "l" | "r" | "gr" | "mod"; h: number; title: string };
+  const modCol = (show: boolean, k: string, id: string, v: number, max = 12): Col[] =>
+    show ? [{ k, kind: "mod", h: red(v, max), title: `${t(`proc.mod.${id}.name`)} ${v.toFixed(1)} dB` }] : [];
+  const cols: Col[] = [
     { k: "L", kind: "l", h: lvl(m?.input_peak_db[0]), title: `${t("dash.in")} L ${fmt.db(m?.input_peak_db[0])} dBFS` },
     { k: "R", kind: "r", h: lvl(m?.input_peak_db[1]), title: `${t("dash.in")} R ${fmt.db(m?.input_peak_db[1])} dBFS` },
+    ...modCol(on("noise_gate"), "GATE", "noise_gate", -(mm?.gate_db ?? 0), 20),
+    ...modCol(on("natural_dynamics"), "ND", "natural_dynamics", mm?.dynamics_db ?? 0, 6),
     { k: "AGC", kind: "gr", h: red(m ? Math.abs(m.agc_gain_db) : 0), title: `AGC ${m ? fmt.signed(m.agc_gain_db) : "–"} dB` },
+    ...modCol(on("post_agc"), "PAC", "post_agc", mm?.post_agc_gr_db ?? 0),
     ...[0, 1, 2, 3, 4].map((i) => ({ k: `B${i + 1}`, kind: "gr" as const, h: red(m?.band_gr_db[i]), title: `${t("proc.band")} ${i + 1} ${(m?.band_gr_db[i] ?? 0).toFixed(1)} dB` })),
+    ...modCol(on("mb3"), "MB3", "mb3", mm ? Math.max(...mm.mb3_gr_db) : 0),
+    ...modCol(on("singleband"), "SB", "singleband", mm?.singleband_gr_db ?? 0),
     { k: "LIM", kind: "gr", h: red(m?.limiter_gr_db, 6), title: `${t("proc.limiter")} ${(m?.limiter_gr_db ?? 0).toFixed(1)} dB` },
     { k: "L", kind: "l", h: lvl(m?.output_peak_db[0]), title: `${t("dash.out")} L ${fmt.db(m?.output_peak_db[0])} dBFS` },
     { k: "R", kind: "r", h: lvl(m?.output_peak_db[1]), title: `${t("dash.out")} R ${fmt.db(m?.output_peak_db[1])} dBFS` },
@@ -31,7 +43,7 @@ function MeterBridge() {
       <div className="bridge" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
         {cols.map((c, i) => (
           <div className="c" key={i} title={c.title}>
-            <div className="tr"><span className={c.kind === "gr" ? "gr" : `lvl ${c.kind === "r" ? "r" : ""}`} style={{ height: `${c.h}%` }} /></div>
+            <div className="tr"><span className={c.kind === "gr" ? "gr" : c.kind === "mod" ? "gr mod" : `lvl ${c.kind === "r" ? "r" : ""}`} style={{ height: `${c.h}%` }} /></div>
             <em>{c.k}</em>
           </div>
         ))}
@@ -72,15 +84,15 @@ export function Dashboard() {
 
   return (
     <div className="dash2">
-      <div className="colL">
-        <Panel className="o-chain" title={t("dash.chain")} sub={t("dash.chain_sub")}
-          right={<span className="mono" style={{ fontSize: 11, color: "var(--text3)" }}>
-            {t("dash.preset")} <b style={{ color: "var(--text)", fontWeight: 500 }}>{presets.active ?? t("dash.custom")}</b>
-            {m && <> · DSP {(m.dsp_load * 100).toFixed(0)} %</>}
-          </span>}>
-          <Chain />
-        </Panel>
+      <Panel className="o-chain chainwide" title={t("dash.chain")} sub={t("dash.chain_sub")}
+        right={<span className="mono" style={{ fontSize: 11, color: "var(--text3)" }}>
+          {t("dash.preset")} <b style={{ color: "var(--text)", fontWeight: 500 }}>{presets.active ?? t("dash.custom")}</b>
+          {m && <> · DSP {(m.dsp_load * 100).toFixed(0)} %</>}
+        </span>}>
+        <Chain />
+      </Panel>
 
+      <div className="colL">
         <Panel className="o-spec" title={t("dash.spectrum")} sub="0 – 80 kHz"
           right={<div className="legend">
             <span><i style={{ background: "var(--ion)" }} />L+R</span>

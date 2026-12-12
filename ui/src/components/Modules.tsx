@@ -247,10 +247,13 @@ function Special({ id, mods, set, meters }: { id: ModuleId; mods: Mods; set: (pa
 /** Number of modules that are switched on. */
 export const modulesOn = (m: Mods) => MODULES.filter((d) => m[d.id].enabled).length;
 
-export function ModulesPanel({ mods, set, meters, bypass }: { mods: Mods; set: (path: string, v: unknown) => void; meters?: ModuleMeters; bypass: boolean }) {
+export function ModulesPanel({ mods, set, meters, bypass, initial }: {
+  mods: Mods; set: (path: string, v: unknown) => void; meters?: ModuleMeters; bypass: boolean; initial?: string | null;
+}) {
   const { t } = useTranslation();
-  const [group, setGroup] = useState<Group>("repair");
-  const [open, setOpen] = useState<ModuleId | null>(null);
+  const start = MODULES.find((d) => d.id === initial);
+  const [group, setGroup] = useState<Group>(start?.group ?? "repair");
+  const [open, setOpen] = useState<ModuleId | null>(start?.id ?? null);
   const list = MODULES.filter((d) => d.group === group);
   const count = (g: Group) => MODULES.filter((d) => d.group === g && mods[d.id].enabled).length;
 
