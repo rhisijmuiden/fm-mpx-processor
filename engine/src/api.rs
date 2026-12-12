@@ -68,6 +68,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ws", get(ws))
         .route("/api/spectrum", get(spectrum))
         .route("/api/devices", get(devices))
+        .route("/api/outputs/aes67.sdp", get(aes67_sdp))
         .route("/api/rds/radiotext", post(set_radiotext))
         .route("/api/input/source", post(set_source))
         .route("/api/presets", get(list_presets).post(save_preset))
@@ -95,6 +96,21 @@ pub fn router(state: AppState) -> Router {
 
 async fn api_not_found(h: HeaderMap) -> ApiError {
     ApiError(StatusCode::NOT_FOUND, i18n::t(lang(&h, None), "error.not_found"))
+}
+
+/// Session description of the MPX-over-IP output, for receivers without SAP
+/// (ffmpeg/VLC: `ffplay pilot-mpx.sdp`, or import into an AES67 receiver).
+async fn aes67_sdp(State(st): State<AppState>) -> Response {
+    let cfg = st.cfg.lock().outputs.aes67.clone();
+    let body = tokio::task::spawn_blocking(move || crate::output::aes67::sdp(&cfg)).await.unwrap_or_default();
+    (
+        [
+            (axum::http::header::CONTENT_TYPE, "application/sdp"),
+            (axum::http::header::CONTENT_DISPOSITION, "attachment; filename=\"pilot-mpx.sdp\""),
+        ],
+        body,
+    )
+        .into_response()
 }
 
 /// ALSA playback devices (from /proc/asound/pcm) for the output settings.

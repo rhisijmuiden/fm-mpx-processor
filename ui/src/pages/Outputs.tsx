@@ -48,6 +48,12 @@ function DeviceInput({ value, onChange, list, id }: { value: string; onChange: (
   );
 }
 
+/** Wire bitrate of the MPX-over-IP stream in Mbit/s (same formula as the engine). */
+function aes67Mbit(bits: number, ptimeUs: number) {
+  const spp = (192000 * ptimeUs) / 1e6;
+  return ((192000 / spp) * (spp * (bits === 16 ? 2 : 3) + 58) * 8) / 1e6;
+}
+
 export function Outputs() {
   const { t } = useTranslation();
   const { status } = useApp();
@@ -114,6 +120,36 @@ export function Outputs() {
               <Select value={o.stream.bitrate_kbps} onChange={s("stream.bitrate_kbps")} options={[64, 96, 128, 160, 192, 256, 320].map((b) => ({ value: b, label: `${b} kbit/s` }))} />
             </Field>
           </div>
+        </OutCard>
+      </div>
+
+      <div className="row">
+        <OutCard icon="aes67" title={t("output.name.aes67")} desc={t("out.aes67_desc")} enabled={o.aes67.enabled} onToggle={s("aes67.enabled")} s={st("aes67")}>
+          <div className="fgrid">
+            <Field label={t("out.aes67_dest")} help={t("out.aes67_dest_help")}><TextInput value={o.aes67.dest} onChange={s("aes67.dest")} placeholder="239.69.192.1" spellCheck={false} /></Field>
+            <Field label={t("out.aes67_port")}><NumberInput value={o.aes67.port} min={1024} max={65534} step={2} onChange={s("aes67.port")} /></Field>
+            <Field label={t("out.aes67_bits")}>
+              <Seg value={o.aes67.bits} onChange={s("aes67.bits")} options={[{ value: 24, label: "L24" }, { value: 16, label: "L16" }]} />
+            </Field>
+            <Field label={t("out.aes67_ptime")} help={t("out.aes67_ptime_help")}>
+              <Select value={o.aes67.ptime_us} onChange={s("aes67.ptime_us")} options={[
+                { value: 125, label: "0.125 ms (24)" }, { value: 250, label: "0.25 ms (48)" },
+                { value: 1000, label: "1 ms (192)" }, { value: 2000, label: "2 ms (384)" },
+              ]} />
+            </Field>
+            <Field label={t("out.aes67_iface")} help={t("out.aes67_iface_help")}><TextInput value={o.aes67.interface_ip} onChange={s("aes67.interface_ip")} placeholder="10.100.4.110" spellCheck={false} /></Field>
+            <Field label={t("out.aes67_ttl")}><NumberInput value={o.aes67.ttl} min={1} max={64} step={1} onChange={s("aes67.ttl")} /></Field>
+            <Field label={t("out.aes67_name")}><TextInput value={o.aes67.session_name} onChange={s("aes67.session_name")} maxLength={64} /></Field>
+            <Field label={t("out.aes67_pt")} help={t("out.aes67_pt_help")}><NumberInput value={o.aes67.payload_type} min={96} max={127} step={1} onChange={s("aes67.payload_type")} /></Field>
+            <Field label="DSCP" help={t("out.aes67_dscp_help")}><NumberInput value={o.aes67.dscp} min={0} max={63} step={1} onChange={s("aes67.dscp")} /></Field>
+            <Field label={t("out.aes67_sap")} help={t("out.aes67_sap_help")}><Toggle checked={o.aes67.sap} onChange={s("aes67.sap")} label={t("out.aes67_sap")} /></Field>
+          </div>
+          <Slider wide label={t("out.level")} value={o.aes67.level_db} min={-40} max={0} step={0.1} unit="dB" onChange={s("aes67.level_db")} />
+          <p className="note">
+            {t("out.aes67_bw", { mbit: aes67Mbit(o.aes67.bits, o.aes67.ptime_us).toFixed(1) })}{" "}
+            <a href="/api/outputs/aes67.sdp" download="pilot-mpx.sdp">{t("out.aes67_sdp")}</a>
+          </p>
+          <p className="note">{t("out.aes67_note")}</p>
         </OutCard>
       </div>
       <ApplyBar draft={d} />

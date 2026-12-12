@@ -53,7 +53,8 @@
       "micrompx": "MicroMPX",
       "soundcard": "Geluidskaart",
       "sdr": "SDR",
-      "stream": "Stream"
+      "stream": "Stream",
+      "aes67": "MPX over IP"
     }
   },
   "apply": {
@@ -692,7 +693,26 @@
     "stream_url": "Icecast-URL",
     "stream_url_help": "icecast://source:wachtwoord@host:poort/mount",
     "codec": "Codec",
-    "bitrate": "Bitrate"
+    "bitrate": "Bitrate",
+    "aes67_desc": "Ongecomprimeerde 192 kHz MPX over het netwerk (AES67 / RTP)",
+    "aes67_dest": "Doeladres",
+    "aes67_dest_help": "Multicast (239.x.x.x) of het IP van één ontvanger.",
+    "aes67_port": "UDP-poort",
+    "aes67_bits": "Resolutie",
+    "aes67_ptime": "Pakkettijd",
+    "aes67_ptime_help": "Samples per pakket tussen haakjes. 1 ms is de AES67-standaard.",
+    "aes67_iface": "Versturen vanaf (lokaal IP)",
+    "aes67_iface_help": "Optioneel: de netwerkkaart die gebruikt wordt. Leeg = routeringstabel.",
+    "aes67_ttl": "Multicast-TTL",
+    "aes67_name": "Sessienaam",
+    "aes67_pt": "RTP-payloadtype",
+    "aes67_pt_help": "96–127, moet gelijk zijn aan de ontvanger.",
+    "aes67_dscp_help": "46 (EF) is het AES67-advies.",
+    "aes67_sap": "Aankondigen (SAP)",
+    "aes67_sap_help": "Ontvangers vinden de stream automatisch.",
+    "aes67_bw": "Ongeveer {{mbit}} Mbit/s op het netwerk.",
+    "aes67_sdp": "SDP-bestand downloaden",
+    "aes67_note": "Vereist een ontvanger die 192 kHz MPX over IP aankan. De Phantomtronics uMPX-decoder pakt alleen MicroMPX; gebruik daarvoor de MicroMPX-uitgang. Geen PTP-master: zet AES67-ontvangers op free-running/asynchroon."
   },
   "act": {
     "title": "Activiteitenlog",

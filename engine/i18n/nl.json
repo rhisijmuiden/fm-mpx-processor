@@ -17,6 +17,7 @@
   "output.soundcard": "Geluidskaart",
   "output.sdr": "SDR",
   "output.stream": "Stream",
+  "output.aes67": "MPX over IP (AES67/RTP)",
   "status.ok": "OK",
   "status.off": "Uit",
   "status.error": "Fout",

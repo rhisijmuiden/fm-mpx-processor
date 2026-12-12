@@ -76,7 +76,12 @@ outside their range are clamped and listed in `adjusted`. **Hard limits** cannot
 - `limits`: `max_deviation_khz`, `mpx_power_enabled`, `mpx_power_dbr`.
 - `outputs`: `micrompx` (ALSA loopback device, level, encoder status URL), `soundcard`
   (device, `mpx`/`audio` mode, level), `sdr` (upsample, I/Q format, command), `stream`
-  (Icecast URL, `mp3`/`aac`, bitrate).
+  (Icecast URL, `mp3`/`aac`, bitrate), `aes67` (MPX over IP, v0.3.8: `dest` multicast or
+  unicast IPv4, `port` even, `ttl`, `ptime_us` 125|250|1000|2000, `bits` 24|16,
+  `payload_type` 96–127, `interface_ip`, `sap`, `session_name`, `dscp`, `level_db`).
+
+`GET /api/outputs/aes67.sdp` returns the SDP of the MPX-over-IP output (login required),
+e.g. for `ffplay -protocol_whitelist file,udp,rtp pilot-mpx.sdp` or an AES67 receiver.
 
 See `engine/src/config.rs` for every field, default and range.
 

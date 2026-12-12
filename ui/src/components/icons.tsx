@@ -12,6 +12,7 @@ const P = {
   micrompx: <path d="M4 12h3l2-6 3 12 2-6h6" />,
   soundcard: <><rect x="3" y="7" width="18" height="10" rx="2" /><path d="M7 17v3M17 17v3" /></>,
   sdr: <path d="M12 20v-8M8 8a6 6 0 0 1 8 0M5 5a10 10 0 0 1 14 0" />,
+  aes67: <><rect x="3" y="4" width="18" height="6" rx="1.5" /><path d="M7 7h.01M12 10v4M5 18h14M8 14h8v4H8z" /></>,
   stream: <><circle cx="12" cy="12" r="3" /><path d="M6 6a8 8 0 0 0 0 12M18 6a8 8 0 0 1 0 12" /></>,
 };
 

@@ -459,6 +459,7 @@ pub struct OutputsConfig {
     pub soundcard: SoundcardOutput,
     pub sdr: SdrOutput,
     pub stream: StreamOutput,
+    pub aes67: Aes67Output,
 }
 
 impl Default for OutputsConfig {
@@ -468,6 +469,7 @@ impl Default for OutputsConfig {
             soundcard: SoundcardOutput::default(),
             sdr: SdrOutput::default(),
             stream: StreamOutput::default(),
+            aes67: Aes67Output::default(),
         }
     }
 }
@@ -572,6 +574,54 @@ impl Default for StreamOutput {
     }
 }
 
+/// MPX over IP: the 192 kHz composite as uncompressed PCM in RTP (AES67 style).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Aes67Output {
+    pub enabled: bool,
+    /// Destination IPv4 address: multicast (239.x.x.x) or a single receiver.
+    pub dest: String,
+    /// UDP port (even, RTP).
+    pub port: u16,
+    /// Multicast TTL / hop limit.
+    pub ttl: u32,
+    /// Packet time in µs: 125, 250, 1000 or 2000.
+    pub ptime_us: u32,
+    /// 24 (L24) or 16 (L16).
+    pub bits: u8,
+    /// RTP dynamic payload type 96–127.
+    pub payload_type: u8,
+    /// Local IPv4 address of the network card to send from; empty = routing table.
+    pub interface_ip: String,
+    /// Announce the stream with SAP (239.255.255.255:9875).
+    pub sap: bool,
+    /// Session name shown by receivers.
+    pub session_name: String,
+    /// DSCP value; AES67 recommends 46 (EF).
+    pub dscp: u8,
+    /// Level trim, dB (≤ 0). 0 dB = 100 % modulation at 0 dBFS.
+    pub level_db: f32,
+}
+
+impl Default for Aes67Output {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            dest: "239.69.192.1".into(),
+            port: 5004,
+            ttl: 16,
+            ptime_us: 1000,
+            bits: 24,
+            payload_type: 98,
+            interface_ip: String::new(),
+            sap: true,
+            session_name: "PILOT MPX".into(),
+            dscp: 46,
+            level_db: 0.0,
+        }
+    }
+}
+
 // ---------------------------------------------------------------- validation
 
 /// Cut a string to at most `max` UTF-8 bytes without splitting a character.
@@ -585,6 +635,8 @@ pub fn truncate_utf8(s: &str, max: usize) -> String {
     }
     s[..end].to_string()
 }
+
+const SAP_PORT_RESERVED: u16 = 9875;
 
 fn clampf(v: &mut f32, lo: f32, hi: f32) {
     if !v.is_finite() {
@@ -688,6 +740,35 @@ impl Config {
         if o.stream.codec != "aac" {
             o.stream.codec = "mp3".into();
         }
+        let a = &mut o.aes67;
+        let def = Aes67Output::default();
+        if a.dest.trim().parse::<std::net::Ipv4Addr>().map(|ip| ip.is_unspecified() || ip.is_broadcast()).unwrap_or(true) {
+            a.dest = def.dest.clone();
+        }
+        a.dest = a.dest.trim().to_string();
+        if a.port < 1024 || a.port == 8080 || a.port == SAP_PORT_RESERVED {
+            a.port = def.port;
+        }
+        a.port &= !1; // RTP uses even ports
+        a.ttl = a.ttl.clamp(1, 64);
+        if ![125, 250, 1000, 2000].contains(&a.ptime_us) {
+            a.ptime_us = def.ptime_us;
+        }
+        if a.bits != 16 {
+            a.bits = 24;
+        }
+        a.payload_type = a.payload_type.clamp(96, 127);
+        a.dscp = a.dscp.min(63);
+        a.interface_ip = a.interface_ip.trim().to_string();
+        if !a.interface_ip.is_empty() && a.interface_ip.parse::<std::net::Ipv4Addr>().is_err() {
+            a.interface_ip.clear();
+        }
+        // The name ends up in SDP: one line, printable, bounded.
+        a.session_name = a.session_name.chars().filter(|c| !c.is_control()).take(64).collect::<String>().trim().to_string();
+        if a.session_name.is_empty() {
+            a.session_name = def.session_name;
+        }
+        clampf(&mut a.level_db, -40.0, 0.0);
 
         diff_fields(&serde_json::to_value(&before).unwrap(), &serde_json::to_value(&*self).unwrap(), "")
     }

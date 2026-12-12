@@ -53,7 +53,8 @@
       "micrompx": "MicroMPX",
       "soundcard": "Sound card",
       "sdr": "SDR",
-      "stream": "Stream"
+      "stream": "Stream",
+      "aes67": "MPX over IP"
     }
   },
   "apply": {
@@ -692,7 +693,26 @@
     "stream_url": "Icecast URL",
     "stream_url_help": "icecast://source:password@host:port/mount",
     "codec": "Codec",
-    "bitrate": "Bitrate"
+    "bitrate": "Bitrate",
+    "aes67_desc": "Uncompressed 192 kHz MPX over the network (AES67 / RTP)",
+    "aes67_dest": "Destination address",
+    "aes67_dest_help": "Multicast (239.x.x.x) or the IP of one receiver.",
+    "aes67_port": "UDP port",
+    "aes67_bits": "Resolution",
+    "aes67_ptime": "Packet time",
+    "aes67_ptime_help": "Samples per packet in brackets. 1 ms is the AES67 default.",
+    "aes67_iface": "Send from (local IP)",
+    "aes67_iface_help": "Optional: the network card to use. Empty = routing table.",
+    "aes67_ttl": "Multicast TTL",
+    "aes67_name": "Session name",
+    "aes67_pt": "RTP payload type",
+    "aes67_pt_help": "96–127, must match the receiver.",
+    "aes67_dscp_help": "46 (EF) is the AES67 recommendation.",
+    "aes67_sap": "Announce (SAP)",
+    "aes67_sap_help": "Receivers find the stream automatically.",
+    "aes67_bw": "About {{mbit}} Mbit/s on the network.",
+    "aes67_sdp": "Download SDP file",
+    "aes67_note": "Needs a receiver that accepts 192 kHz MPX over IP. The Phantomtronics uMPX decoder only takes MicroMPX; keep using that output for it. No PTP master: set AES67 receivers to free-running/asynchronous."
   },
   "act": {
     "title": "Activity log",
